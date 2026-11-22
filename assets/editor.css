@@ -213,6 +213,6 @@ body details.wp-block-details > summary {
     @apply -mx-4;
 }
 
-body .video-js video {
+body video-player video {
     margin: 0;
 }

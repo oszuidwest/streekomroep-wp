@@ -149,7 +149,7 @@
     overflow-wrap: break-word;
 }
 
-.prose .video-js video {
+.prose video-player video {
     margin: 0;
 }
 
