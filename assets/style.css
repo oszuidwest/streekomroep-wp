@@ -149,10 +149,6 @@
     overflow-wrap: break-word;
 }
 
-.prose video-player video {
-    margin: 0;
-}
-
 /* Match the player's corners to the rest of the site. */
 video-player,
 live-video-player {
