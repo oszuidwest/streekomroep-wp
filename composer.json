@@ -33,7 +33,8 @@
       "@test:video-collection",
       "@test:imgproxy-format",
       "@test:fm-live",
-      "@test:videojs-live"
+      "@test:videojs-live",
+      "@test:videojs-fallback"
     ],
     "test:search": "php tests/search-deduplication.php",
     "test:article-feed": "php tests/article-feed.php",
@@ -43,7 +44,8 @@
     "test:video-collection": "php tests/video-collection.php",
     "test:imgproxy-format": "php tests/imgproxy-format.php",
     "test:fm-live": "node --test tests/fm-live-player.mjs",
-    "test:videojs-live": "node --test tests/videojs-live.mjs"
+    "test:videojs-live": "node --test tests/videojs-live.mjs",
+    "test:videojs-fallback": "node --test tests/videojs-fallback.mjs"
   },
   "repositories": [
     {
