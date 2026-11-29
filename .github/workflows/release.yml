@@ -30,10 +30,46 @@ jobs:
       - name: Compare versions and decide if a new tag is needed
         id: compare_versions
         run: |
+          # SemVer precedence: succeeds when $1 is newer than $2. A leading v
+          # and +build metadata are ignored. sort -V puts 1.0.0 before
+          # 1.0.0-rc.1, so it only compares the X.Y.Z core and prereleases
+          # are compared below.
+          version_gt() {
+            local a="${1#v}" b="${2#v}" x y i
+            a="${a%%+*}" b="${b%%+*}"
+            local ca="${a%%-*}" cb="${b%%-*}"
+            if [ "$ca" != "$cb" ]; then
+              [ "$(printf '%s\n' "$ca" "$cb" | sort -V | tail -n 1)" = "$ca" ]
+              return
+            fi
+            # Same core: a release outranks its own prereleases.
+            [ "$b" = "$cb" ] && return 1
+            [ "$a" = "$ca" ] && return 0
+            local -a pa pb
+            IFS=. read -ra pa <<< "${a#*-}"
+            IFS=. read -ra pb <<< "${b#*-}"
+            for ((i = 0; i < ${#pa[@]} && i < ${#pb[@]}; i++)); do
+              x=${pa[i]} y=${pb[i]}
+              [ "$x" = "$y" ] && continue
+              if [[ $x =~ ^[0-9]+$ && $y =~ ^[0-9]+$ ]]; then
+                # The longer number is larger (SemVer has no leading zeros).
+                # This also avoids integer overflow in [ -gt ].
+                [ "${#x}" -gt "${#y}" ] && return 0
+                [ "${#x}" = "${#y}" ] && [ "$x" \> "$y" ]
+              elif [[ $x =~ ^[0-9]+$ || $y =~ ^[0-9]+$ ]]; then
+                [[ $y =~ ^[0-9]+$ ]] # a numeric identifier ranks lower
+              else
+                [ "$x" \> "$y" ] # ASCII order
+              fi
+              return
+            done
+            # All shared identifiers are equal: more identifiers rank higher.
+            [ "${#pa[@]}" -gt "${#pb[@]}" ]
+          }
           if [ "$LATEST_TAG" = "none" ]; then
             echo "No previous tag found. Proceeding with new tag and release."
             echo "RELEASE_NEEDED=true" >> $GITHUB_ENV
-          elif [ "$(printf '%s\n' "$VERSION" "$LATEST_TAG" | sort -V | head -n1)" != "$VERSION" ]; then
+          elif version_gt "$VERSION" "$LATEST_TAG"; then
             echo "New version detected. Proceeding with new tag and release."
             echo "RELEASE_NEEDED=true" >> $GITHUB_ENV
           else
