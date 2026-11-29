@@ -1,8 +1,10 @@
 name: Lint
 
 on:
-  push: ~
-  pull_request: ~
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 
 jobs:
   phpcs:
@@ -23,8 +25,12 @@ jobs:
           coverage: none
           tools: composer:v2, cs2pr
 
-      - run: composer install --no-progress
+      - id: install
+        run: composer install --no-progress
 
       - run: vendor/bin/phpcs -q --report=checkstyle | cs2pr
 
       - run: composer test
+
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.php == '8.4' }}
+        run: vendor/bin/twig-cs-fixer lint --report=github
