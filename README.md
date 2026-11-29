@@ -45,15 +45,14 @@ The last command compiles minified CSS from `assets/` into `dist/`.
 Run these before submitting changes:
 
 ```bash
-vendor/bin/phpcs --standard=phpcs.xml .
-composer lint:twig
+composer lint
 composer test
 git diff --check
 ```
 
 The Docker container installs Composer packages in your checkout without the development packages. Run `composer install` again if `vendor/bin/phpcs` is missing.
 
-Use `composer fix:twig` to fix supported Twig formatting issues. Verify frontend changes in Docker and rebuild the CSS.
+Use `composer lint:fix` to fix supported PHP and Twig formatting issues. Verify frontend changes in Docker and rebuild the CSS.
 
 ## Project structure
 
