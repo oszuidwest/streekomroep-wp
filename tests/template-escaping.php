@@ -268,6 +268,49 @@ $check_hooks(
     ['data-volume-control', 'data-volume-toggle', 'data-volume-panel', 'data-volume', 'data-volume-value']
 );
 
+// One render covers quotes, entities, a </script> URL, malformed UTF-8 and an empty stream field.
+$tv_poster = 'https://example.test/p.jpg</script><script>alert(4)</script>';
+$tv_page = new class ($tv_poster) {
+    public string $title = "TV &quot;Live&quot; \xC3";
+    public string $link = 'https://example.test/tv/';
+
+    public function __construct(private string $poster)
+    {
+    }
+
+    public function meta(string $key): ?string
+    {
+        return $key === 'tv_webplayer_poster' ? $this->poster : null;
+    }
+
+    public function date(): string
+    {
+        return '2026-11-30T12:00:00+01:00';
+    }
+};
+
+$tv_scripts = $xpath_for($twig->load('page-tv-player.twig')->renderBlock('head', [
+    'post' => $tv_page,
+    'tv_today' => [['name' => 'Het "Nieuws"'], ['name' => 'Sport &amp; Zo']],
+]))->query('//script');
+$tv_data = json_decode((string) $tv_scripts->item(0)?->textContent, true);
+$tv_expected = [
+    'name' => "TV \"Live\" \u{FFFD} - Live",
+    'description' => "TV \"Live\" \u{FFFD} - Live televisie met vandaag Het \"Nieuws\" en Sport & Zo",
+    'thumbnailUrl' => $tv_poster,
+    'embedUrl' => 'https://example.test/tv/',
+    'uploadDate' => '2026-11-30T12:00:00+01:00',
+];
+
+if (
+    $tv_scripts->length !== 1
+    || $tv_scripts->item(0)->getAttribute('type') !== 'application/ld+json'
+    || str_contains($tv_scripts->item(0)->textContent, '<')
+    || array_intersect_key($tv_data ?? [], $tv_expected + ['contentUrl' => null]) !== $tv_expected
+) {
+    $failures[] = 'page-tv-player.twig (JSON-LD): ' . $tv_scripts->length . ' script element(s), data ' . json_encode($tv_data);
+}
+
 if ($failures) {
     fwrite(STDERR, implode(PHP_EOL, $failures) . PHP_EOL);
     exit(1);
