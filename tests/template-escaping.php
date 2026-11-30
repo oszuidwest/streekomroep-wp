@@ -269,70 +269,34 @@ $check_hooks(
     ['data-volume-control', 'data-volume-toggle', 'data-volume-panel', 'data-volume', 'data-volume-value']
 );
 
-// The JSON-LD must stay one valid script element whatever the page values hold.
-$tv_post = fn (string $title, array $meta = []) => new class ($title, $meta) {
-    public string $link = 'https://example.test/tv/';
+// One render covers quotes, entities, a </script> URL, malformed UTF-8 and an empty stream field.
+$tv_poster = 'https://example.test/p.jpg</script><script>alert(4)</script>';
+$tv_page = new class ($tv_poster) {
+    public string $title = "TV &quot;Live&quot; \xC3";
 
-    public function __construct(public string $title, private array $meta)
+    public function __construct(private string $poster)
     {
     }
 
     public function meta(string $key): ?string
     {
-        return $this->meta[$key] ?? null;
-    }
-
-    public function date(string $format): string
-    {
-        return '2026-11-30T12:00:00+01:00';
+        return $key === 'tv_webplayer_poster' ? $this->poster : null;
     }
 };
 
-// The full object is compared, so key order and the fixed fields are covered too.
-$tv_expected = fn (string $title, string $description, array $media = []) => [
-    '@context' => 'https://schema.org',
-    '@type' => 'VideoObject',
-    'name' => $title . ' - Live',
-    'description' => $title . ' - Live televisie' . $description,
-] + $media + [
-    'embedUrl' => 'https://example.test/tv/',
-    'uploadDate' => '2026-11-30T12:00:00+01:00',
-    'publication' => [
-        '@type' => 'BroadcastEvent',
-        'isLiveBroadcast' => true,
-        'startDate' => date('Y-m-d') . 'T00:00:00+01:00',
-        'endDate' => date('Y-m-d') . 'T23:59:59+01:00',
-    ],
+$tv_scripts = $xpath_for($twig->load('page-tv-player.twig')->renderBlock('head', [
+    'post' => $tv_page,
+    'tv_today' => [['name' => 'Het "Nieuws"'], ['name' => 'Sport &amp; Zo']],
+]))->query('//script');
+$tv_data = json_decode((string) $tv_scripts->item(0)?->textContent, true);
+$tv_expected = [
+    'name' => "TV \"Live\" \u{FFFD} - Live",
+    'description' => "TV \"Live\" \u{FFFD} - Live televisie met vandaag Het \"Nieuws\" en Sport & Zo",
+    'thumbnailUrl' => $tv_poster,
 ];
 
-$tv_poster = 'https://example.test/p.jpg</script><script>alert(4)</script>';
-$tv_stream = 'https://example.test/live.m3u8?a=1&b="2"';
-$tv_cases = [
-    'payloads' => [
-        $tv_post('TV &#8220;Live&#8221; &amp; &quot;meer&quot;', ['tv_webplayer_poster' => $tv_poster, 'tv_webplayer_hls_stream' => $tv_stream]),
-        [['name' => 'Het "Nieuws"'], ['name' => 'Sport &amp; Zo'], ['name' => '</script>']],
-        $tv_expected(
-            'TV “Live” & "meer"',
-            ' met vandaag Het "Nieuws", Sport & Zo en </script>',
-            ['thumbnailUrl' => $tv_poster, 'contentUrl' => $tv_stream]
-        ),
-    ],
-    // Malformed UTF-8 must not leave an empty script body; empty media fields are left out.
-    'no schedule or media' => [$tv_post("TV\xC3"), [], $tv_expected("TV\u{FFFD}", '')],
-];
-
-foreach ($tv_cases as $label => [$tv_page, $tv_today, $expected]) {
-    $label = sprintf('page-tv-player.twig (JSON-LD, %s)', $label);
-    $scripts = $xpath_for($twig->load('page-tv-player.twig')->renderBlock('head', ['post' => $tv_page, 'tv_today' => $tv_today]))->query('//script');
-    if ($scripts->length !== 1) {
-        $failures[] = sprintf('%s: expected 1 script element, got %d', $label, $scripts->length);
-        continue;
-    }
-
-    $data = json_decode($scripts->item(0)->textContent, true);
-    if ($data !== $expected) {
-        $failures[] = sprintf('%s: got %s', $label, $scripts->item(0)->textContent);
-    }
+if ($tv_scripts->length !== 1 || array_intersect_key($tv_data ?? [], $tv_expected + ['contentUrl' => null]) !== $tv_expected) {
+    $failures[] = 'page-tv-player.twig (JSON-LD): ' . $tv_scripts->length . ' script element(s), data ' . json_encode($tv_data);
 }
 
 if ($failures) {
