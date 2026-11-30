@@ -32,9 +32,11 @@
       "@test:post-content-sanitizer",
       "@test:video-collection",
       "@test:imgproxy-format",
-      "@test:fm-live"
+      "@test:fm-live",
+      "@test:tinymce"
     ],
     "test:search": "php tests/search-deduplication.php",
+    "test:tinymce": "php tests/tinymce.php",
     "test:article-feed": "php tests/article-feed.php",
     "test:templates": "php tests/template-escaping.php",
     "test:responsive-images": "php tests/responsive-images.php",
