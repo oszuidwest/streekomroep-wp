@@ -55,8 +55,7 @@ $check = function (string $label, string $html, array $unescaped, array $escaped
 
 $xpath_for = function (string $html): DOMXPath {
     $document = new DOMDocument();
-    // The charset hint stops DOMDocument from reading UTF-8 as Latin-1.
-    $document->loadHTML('<meta charset="utf-8">' . $html, LIBXML_NOERROR | LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+    $document->loadHTML($html, LIBXML_NOERROR | LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
     return new DOMXPath($document);
 };
 
@@ -273,6 +272,7 @@ $check_hooks(
 $tv_poster = 'https://example.test/p.jpg</script><script>alert(4)</script>';
 $tv_page = new class ($tv_poster) {
     public string $title = "TV &quot;Live&quot; \xC3";
+    public string $link = 'https://example.test/tv/';
 
     public function __construct(private string $poster)
     {
@@ -281,6 +281,11 @@ $tv_page = new class ($tv_poster) {
     public function meta(string $key): ?string
     {
         return $key === 'tv_webplayer_poster' ? $this->poster : null;
+    }
+
+    public function date(): string
+    {
+        return '2026-11-30T12:00:00+01:00';
     }
 };
 
@@ -293,9 +298,16 @@ $tv_expected = [
     'name' => "TV \"Live\" \u{FFFD} - Live",
     'description' => "TV \"Live\" \u{FFFD} - Live televisie met vandaag Het \"Nieuws\" en Sport & Zo",
     'thumbnailUrl' => $tv_poster,
+    'embedUrl' => 'https://example.test/tv/',
+    'uploadDate' => '2026-11-30T12:00:00+01:00',
 ];
 
-if ($tv_scripts->length !== 1 || array_intersect_key($tv_data ?? [], $tv_expected + ['contentUrl' => null]) !== $tv_expected) {
+if (
+    $tv_scripts->length !== 1
+    || $tv_scripts->item(0)->getAttribute('type') !== 'application/ld+json'
+    || str_contains($tv_scripts->item(0)->textContent, '<')
+    || array_intersect_key($tv_data ?? [], $tv_expected + ['contentUrl' => null]) !== $tv_expected
+) {
     $failures[] = 'page-tv-player.twig (JSON-LD): ' . $tv_scripts->length . ' script element(s), data ' . json_encode($tv_data);
 }
 

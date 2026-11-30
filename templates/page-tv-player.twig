@@ -5,7 +5,6 @@
     {% set title = post.title|plain %}
     {% set broadcast_names = tv_today|map(broadcast => broadcast.name|plain) %}
     {% set today = 'now'|date('Y-m-d') %}
-    {# The filter drops empty poster and stream fields, as the old per-key checks did. #}
     {% set video = {
         '@context': 'https://schema.org',
         '@type': 'VideoObject',
@@ -22,9 +21,8 @@
             endDate: today ~ 'T23:59:59+01:00',
         },
     }|filter(value => value) %}
-    {# JSON_HEX_TAG keeps a "</script>" inside a value from closing the block; bad UTF-8 would otherwise empty it. #}
-    {% set json_flags = constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_HEX_TAG') b-or constant('JSON_INVALID_UTF8_SUBSTITUTE') %}
-    <script type="application/ld+json">{{ video|json_encode(json_flags) }}</script>
+    {# JSON_HEX_TAG keeps "</script>" or "<!--" in a value from breaking the block; bad UTF-8 would otherwise empty it. #}
+    <script type="application/ld+json">{{ video|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_INVALID_UTF8_SUBSTITUTE')) }}</script>
 {% endblock %}
 
 {% block content %}
