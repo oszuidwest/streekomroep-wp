@@ -268,6 +268,79 @@ $check_hooks(
     ['data-volume-control', 'data-volume-toggle', 'data-volume-panel', 'data-volume', 'data-volume-value']
 );
 
+// The JSON-LD must stay one valid script element whatever the page values hold.
+$tv_poster = 'https://example.test/p.jpg</script><script>alert(4)</script>';
+$tv_stream = 'https://example.test/live.m3u8?a=1&b="2"';
+$tv_page = new class ($tv_poster, $tv_stream) {
+    public string $title = 'TV &#8220;Live&#8221; &amp; &quot;meer&quot;';
+    public string $link = 'https://example.test/tv/';
+
+    public function __construct(private string $poster, private string $stream)
+    {
+    }
+
+    public function meta(string $key): ?string
+    {
+        return ['tv_webplayer_poster' => $this->poster, 'tv_webplayer_hls_stream' => $this->stream][$key] ?? null;
+    }
+
+    public function date(string $format): string
+    {
+        return '2026-11-30T12:00:00+01:00';
+    }
+};
+
+$tv_head = $twig->load('page-tv-player.twig')->renderBlock('head', [
+    'post' => $tv_page,
+    'tv_today' => [['name' => 'Het "Nieuws"'], ['name' => 'Sport &amp; Zo'], ['name' => '</script>']],
+]);
+// The charset hint stops DOMDocument from reading the UTF-8 quotes as Latin-1.
+$tv_scripts = $xpath_for('<meta charset="utf-8">' . $tv_head)->query('//script');
+$tv_data = $tv_scripts->length === 1 ? json_decode($tv_scripts->item(0)->textContent, true) : null;
+$tv_expected = [
+    'name' => 'TV “Live” & "meer" - Live',
+    'description' => 'TV “Live” & "meer" - Live televisie met vandaag Het "Nieuws", Sport & Zo en </script>',
+    'thumbnailUrl' => $tv_poster,
+    'contentUrl' => $tv_stream,
+    'embedUrl' => 'https://example.test/tv/',
+];
+
+if ($tv_scripts->length !== 1) {
+    $failures[] = sprintf('page-tv-player.twig (JSON-LD): expected 1 script element, got %d', $tv_scripts->length);
+} elseif (!is_array($tv_data)) {
+    $failures[] = 'page-tv-player.twig (JSON-LD): block is not valid JSON';
+} elseif (array_intersect_key($tv_data, $tv_expected) !== $tv_expected) {
+    $failures[] = 'page-tv-player.twig (JSON-LD): values do not round-trip: ' . json_encode(array_intersect_key($tv_data, $tv_expected), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+}
+
+$tv_quiet_head = $twig->load('page-tv-player.twig')->renderBlock('head', [
+    'post' => new class () {
+        // Malformed UTF-8 must not leave an empty script body.
+        public string $title = "TV\xC3";
+        public string $link = 'https://example.test/tv/';
+
+        public function meta(string $key): ?string
+        {
+            return null;
+        }
+
+        public function date(string $format): string
+        {
+            return '2026-11-30T12:00:00+01:00';
+        }
+    },
+    'tv_today' => [],
+]);
+$tv_quiet_data = json_decode((string) $xpath_for('<meta charset="utf-8">' . $tv_quiet_head)->query('//script')->item(0)?->textContent, true);
+if (
+    !is_array($tv_quiet_data)
+    || $tv_quiet_data['description'] !== "TV\u{FFFD} - Live televisie"
+    || array_key_exists('thumbnailUrl', $tv_quiet_data)
+    || array_key_exists('contentUrl', $tv_quiet_data)
+) {
+    $failures[] = 'page-tv-player.twig (JSON-LD without schedule or media): unexpected output ' . $tv_quiet_head;
+}
+
 if ($failures) {
     fwrite(STDERR, implode(PHP_EOL, $failures) . PHP_EOL);
     exit(1);
