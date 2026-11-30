@@ -5,19 +5,14 @@
     {% set title = post.title|plain %}
     {% set broadcast_names = tv_today|map(broadcast => broadcast.name|plain) %}
     {% set today = 'now'|date('Y-m-d') %}
+    {# The filter drops empty poster and stream fields, as the old per-key checks did. #}
     {% set video = {
         '@context': 'https://schema.org',
         '@type': 'VideoObject',
         name: title ~ ' - Live',
         description: title ~ ' - Live televisie' ~ (broadcast_names is not empty ? ' met vandaag ' ~ broadcast_names|join(', ', ' en ')),
-    } %}
-    {% if post.meta('tv_webplayer_poster') %}
-        {% set video = video|merge({thumbnailUrl: post.meta('tv_webplayer_poster')}) %}
-    {% endif %}
-    {% if post.meta('tv_webplayer_hls_stream') %}
-        {% set video = video|merge({contentUrl: post.meta('tv_webplayer_hls_stream')}) %}
-    {% endif %}
-    {% set video = video|merge({
+        thumbnailUrl: post.meta('tv_webplayer_poster'),
+        contentUrl: post.meta('tv_webplayer_hls_stream'),
         embedUrl: post.link,
         uploadDate: post.date('c'),
         publication: {
@@ -26,7 +21,7 @@
             startDate: today ~ 'T00:00:00+01:00',
             endDate: today ~ 'T23:59:59+01:00',
         },
-    }) %}
+    }|filter(value => value) %}
     {# JSON_HEX_TAG keeps a "</script>" inside a value from closing the block; bad UTF-8 would otherwise empty it. #}
     {% set json_flags = constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_HEX_TAG') b-or constant('JSON_INVALID_UTF8_SUBSTITUTE') %}
     <script type="application/ld+json">{{ video|json_encode(json_flags) }}</script>
