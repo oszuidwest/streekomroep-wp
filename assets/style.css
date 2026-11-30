@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@videojs/cdn/global.css";
 @import "./collapsible-icons.css";
 
 @config "../tailwind.config.js";

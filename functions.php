@@ -969,21 +969,23 @@ add_action('wp_enqueue_scripts', 'zw_enqueue_fm_live_assets', 21);
  */
 function zw_require_videojs(string $preset = 'video', bool $hls = true)
 {
-    // All Video.js CDN files must come from the same release.
-    $base_url = 'https://cdn.jsdelivr.net/npm/@videojs/cdn@10.7.0/';
+    // `npm run build` bundles these from @videojs/cdn into dist/videojs; the entries share
+    // chunks, so a page loads about a dozen files instead of about 160 from jsDelivr (#315).
+    // Its global.css is part of style.css.
+    $base_url = get_theme_file_uri('dist/videojs/');
+    $version = wp_get_theme()->get('Version');
 
-    wp_enqueue_style('videojs', $base_url . 'global.css', [], null);
     // The locale loads before the player to avoid a flash of English labels.
-    wp_enqueue_script_module('videojs-nl', $base_url . 'locales/nl.js', [], null);
-    wp_enqueue_script_module('videojs-' . $preset, $base_url . $preset . '.js', [], null);
-    wp_enqueue_script_module('zw-videojs-fallback', get_theme_file_uri('static/videojs-fallback.js'), [], wp_get_theme()->get('Version'));
+    wp_enqueue_script_module('videojs-nl', $base_url . 'locales/nl.js', [], $version);
+    wp_enqueue_script_module('videojs-' . $preset, $base_url . $preset . '.js', [], $version);
+    wp_enqueue_script_module('zw-videojs-fallback', get_theme_file_uri('static/videojs-fallback.js'), [], $version);
 
     if ($hls) {
-        wp_enqueue_script_module('videojs-hlsjs-video', $base_url . 'media/hlsjs-video.js', [], null);
+        wp_enqueue_script_module('videojs-hlsjs-video', $base_url . 'media/hlsjs-video.js', [], $version);
     }
 
     if ($preset === 'live-video') {
-        wp_enqueue_script_module('zw-videojs-live', get_theme_file_uri('static/videojs-live.js'), [], wp_get_theme()->get('Version'));
+        wp_enqueue_script_module('zw-videojs-live', get_theme_file_uri('static/videojs-live.js'), [], $version);
     }
 }
 

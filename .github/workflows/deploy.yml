@@ -31,8 +31,8 @@ jobs:
       - name: Install Node dependencies
         run: npm install
 
-      - name: Build CSS
-        run: npm run build:tailwind
+      - name: Build CSS and Video.js
+        run: npm run build
 
       - name: Deploy to remote server
         if: github.actor != 'dependabot[bot]'

@@ -15,7 +15,7 @@ docker compose up -d
 PHP_VERSION=8.4 docker compose up -d --build
 ```
 
-The first start installs WordPress, creates the default menus and activates the theme. Every start installs the Composer and npm packages, builds the CSS and puts the latest Secure Custom Fields in place. ACF is removed from the container if you installed it.
+The first start installs WordPress, creates the default menus and activates the theme. Every start installs the Composer and npm packages, builds the CSS and Video.js and puts the latest Secure Custom Fields in place. ACF is removed from the container if you installed it.
 
 - WordPress: <http://localhost:8080> (`admin` / `admin`)
 - phpMyAdmin: <http://localhost:8081> (`wordpress` / `wordpress`)
@@ -27,6 +27,7 @@ To work on the theme outside Docker:
 ```bash
 composer install
 npm install
+npm run build:videojs
 npm run watch:tailwind
 ```
 
@@ -35,10 +36,10 @@ npm run watch:tailwind
 ```bash
 composer install --prefer-dist --no-dev --optimize-autoloader
 npm install
-npm run build:tailwind
+npm run build
 ```
 
-The last command compiles minified CSS from `assets/` into `dist/`.
+The last command compiles minified CSS from `assets/` into `dist/` and bundles Video.js from the pinned `@videojs/cdn` package into `dist/videojs/`, so the players load from the theme instead of a CDN.
 
 ### Quality checks
 
