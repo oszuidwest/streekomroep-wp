@@ -5,7 +5,11 @@ namespace Streekomroep;
 class VideoRenderer
 {
     /**
-     * Renders a VideoJS player.
+     * Renders a Video.js player for the video's HLS playlist.
+     *
+     * The player wraps a native <video> with the MP4 that plays wherever Video.js does not run.
+     * Feeds, the editor preview and REST clients get only that native player, because feed
+     * readers drop unknown elements together with their content.
      *
      * @param Video       $video
      * @param string|null $posterUrl Optional poster override; falls back to the Video's thumbnail when empty.
@@ -13,24 +17,26 @@ class VideoRenderer
      */
     public static function renderPlayer(Video $video, ?string $posterUrl = null): string
     {
-        $posterUrl = $posterUrl ?: (string) $video->getThumbnail();
+        $posterUrl = esc_url($posterUrl ?: (string) $video->getThumbnail());
+        $native = sprintf(
+            '<video slot="media" controls preload="none" playsinline poster="%s" src="%s" style="width: 100%%; height: 100%%;"></video>',
+            $posterUrl,
+            esc_url($video->getMP4Url() ?: $video->getPlaylistUrl())
+        );
 
-        $out = sprintf('<div class="not-prose" style="aspect-ratio: %f;">', $video->getAspectRatio());
-        $out .= '<video class="video-js vjs-fill vjs-big-play-centered playsinline" controls';
-        if ($posterUrl !== '') {
-            $out .= ' poster="' . esc_url($posterUrl) . '"';
+        if (is_feed() || is_admin() || wp_doing_ajax() || wp_is_serving_rest_request()) {
+            return sprintf('<div class="not-prose" style="aspect-ratio: %f;">%s</div>', $video->getAspectRatio(), $native);
         }
-        $out .= ' data-vjs-src="' . esc_url($video->getPlaylistUrl()) . '"';
-        $out .= ' data-vjs-type="application/x-mpegURL"';
-        $out .= '>';
-        $mp4 = $video->getMP4Url();
-        if ($mp4) {
-            $out .= '<source src="' . esc_url($mp4) . '" type="video/mp4">';
-        }
-        $out .= '</video>';
-        $out .= '</div>';
 
-        return $out;
+        return sprintf(
+            '<div class="not-prose" style="aspect-ratio: %f;"><media-i18n><video-player poster="%s">'
+            . '<video-skin class="block size-full"><hlsjs-video src="%s" playsinline>%s</hlsjs-video></video-skin>'
+            . '</video-player></media-i18n></div>',
+            $video->getAspectRatio(),
+            $posterUrl,
+            esc_url($video->getPlaylistUrl()),
+            $native
+        );
     }
 
     /**

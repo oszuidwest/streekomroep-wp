@@ -212,7 +212,3 @@ body details.wp-block-details[open] {
 body details.wp-block-details > summary {
     @apply -mx-4;
 }
-
-body .video-js video {
-    margin: 0;
-}

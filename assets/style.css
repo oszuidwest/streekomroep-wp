@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@videojs/cdn/global.css";
 @import "./collapsible-icons.css";
 
 @config "../tailwind.config.js";
@@ -149,8 +150,10 @@
     overflow-wrap: break-word;
 }
 
-.prose .video-js video {
-    margin: 0;
+/* Match the player's corners to the rest of the site. */
+video-player,
+live-video-player {
+    --media-border-radius: var(--radius-sm);
 }
 
 /* Details block. Consecutive ones share one frame. */
