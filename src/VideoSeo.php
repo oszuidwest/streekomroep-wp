@@ -42,7 +42,8 @@ class VideoSeo
         $video = new VideoData();
         $video->duration = (int)get_field('fragment_duur', $id, false);
         $video->name = get_the_title($fragment);
-        $video->description = get_the_content(null, false, $fragment);
+        // Plain text for the JSON-LD: fragment content is HTML or block markup.
+        $video->description = zw_plain_text(wp_strip_all_tags(get_the_content(null, false, $fragment), true));
         $video->uploadDate = get_the_date('c', $fragment);
         $video->thumbnailUrl = get_the_post_thumbnail_url($fragment);
 
