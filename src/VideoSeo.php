@@ -42,12 +42,10 @@ class VideoSeo
         $video = new VideoData();
         $video->duration = (int)get_field('fragment_duur', $id, false);
         $video->name = get_the_title($fragment);
-        // Plain text for the JSON-LD. Decode before stripping, so an encoded tag such as &lt;/script&gt; is
-        // stripped too instead of coming out as a literal tag inside the script element.
-        $video->description = wp_strip_all_tags(
-            html_entity_decode(get_the_content(null, false, $fragment), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-            true
-        );
+        // Plain text for the JSON-LD. Angle brackets stay encoded after decoding, so text such as
+        // &lt;/script&gt; can never close the script element it is printed in.
+        $text = wp_strip_all_tags(get_the_content(null, false, $fragment), true);
+        $video->description = str_replace(['<', '>'], ['&lt;', '&gt;'], html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $video->uploadDate = get_the_date('c', $fragment);
         $video->thumbnailUrl = get_the_post_thumbnail_url($fragment);
 
