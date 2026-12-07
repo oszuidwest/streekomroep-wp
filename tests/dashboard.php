@@ -11,16 +11,11 @@ define('ABSPATH', dirname($core) . '/');
 require_once $core . '/plugin.php';
 require_once $core . '/class-wp-walker.php';
 require_once $core . '/formatting.php';
+require_once $core . '/post.php';
 require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
 require_once ABSPATH . 'wp-admin/includes/screen.php';
 require_once ABSPATH . 'wp-admin/includes/template.php';
 require __DIR__ . '/../lib/dashboard.php';
-
-// WP_Screen::get() calls this while it builds the dashboard screen.
-function post_type_exists(): bool
-{
-    return false;
-}
 
 do_action('wp_dashboard_setup');
 
@@ -31,8 +26,8 @@ $expected = [
 ];
 $actual = array_map(fn ($context) => $context['core'], $GLOBALS['wp_meta_boxes']['dashboard'] ?? []);
 
-if ($actual !== $expected) {
-    fwrite(STDERR, sprintf("expected %s\ngot      %s\n", json_encode($expected), json_encode($actual)));
+if ($actual != $expected) {
+    fprintf(STDERR, "expected %s\ngot      %s\n", json_encode($expected), json_encode($actual));
     exit(1);
 }
 
