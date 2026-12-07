@@ -33,10 +33,12 @@
       "@test:video-collection",
       "@test:imgproxy-format",
       "@test:fm-live",
-      "@test:tinymce"
+      "@test:tinymce",
+      "@test:dashboard"
     ],
     "test:search": "php tests/search-deduplication.php",
     "test:tinymce": "php tests/tinymce.php",
+    "test:dashboard": "php tests/dashboard.php",
     "test:article-feed": "php tests/article-feed.php",
     "test:templates": "php tests/template-escaping.php",
     "test:responsive-images": "php tests/responsive-images.php",
