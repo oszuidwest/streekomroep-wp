@@ -10,7 +10,7 @@
                     {{ include('partial/tag-region.twig', {region: post.region}) }}
                     <h1 class="text-4xl lg:text-5xl font-black font-round break-words text-black dark:text-white">{{ post.title }}</h1>
                     <time class="text-xs tracking-wide uppercase font-black font-round text-black dark:text-gray-200"
-                          datetime="{{ post.date|date('Y-m-d H:i:s') }}">{{ post.date }}</time>
+                          datetime="{{ post.date('c') }}">{{ post.date }}</time>
                 </div>
             </div>
 

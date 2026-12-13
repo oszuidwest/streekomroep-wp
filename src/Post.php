@@ -20,11 +20,11 @@ class Post extends \Timber\Post
         if ($this->_region === null) {
             $id = yoast_get_primary_term_id('regio', $this->ID);
             if ($id) {
-                $this->_region = Timber::get_term($id, 'regio');
+                $this->_region = Timber::get_term($id);
                 return $this->_region;
             }
 
-            $regions = $this->terms(['query' => ['taxonomy' => 'regio']]);
+            $regions = $this->terms('regio');
             if (is_array($regions) && count($regions)) {
                 $this->_region = $regions[0];
                 return $this->_region;
@@ -48,7 +48,7 @@ class Post extends \Timber\Post
     public function topic()
     {
         if (!$this->_topic) {
-            $topics = $this->terms(['query' => ['taxonomy' => 'dossier']]);
+            $topics = $this->terms('dossier');
             if (is_array($topics) && count($topics)) {
                 $this->_topic = $topics[0];
             }

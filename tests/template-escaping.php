@@ -34,6 +34,8 @@ $loader = new \Twig\Loader\ChainLoader([
 $twig = new \Twig\Environment($loader, ['autoescape' => false, 'strict_variables' => false]);
 $twig->addFunction(new \Twig\TwigFunction('function', fn ($name, ...$args) => $name(...$args)));
 $twig->addFunction(new \Twig\TwigFunction('icon', fn () => ''));
+$twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset', fn () => ''));
+$twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset_widths', fn () => ''));
 $twig->addFilter(new \Twig\TwigFilter('plain', fn (?string $text) => html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 $twig->addFilter(new \Twig\TwigFilter('imgproxy', fn ($src, $width, $height) => $src . '?w=' . $width . '&h=' . $height));
 
@@ -309,6 +311,29 @@ if (
     || array_intersect_key($tv_data ?? [], $tv_expected + ['contentUrl' => null]) !== $tv_expected
 ) {
     $failures[] = 'page-tv-player.twig (JSON-LD): ' . $tv_scripts->length . ' script element(s), data ' . json_encode($tv_data);
+}
+
+// The datetime attribute comes from the post timestamp, not from the localized display date.
+$dated_post = new class {
+    public string $title = 'Bericht';
+
+    public function date(?string $format = null): string
+    {
+        return $format === 'c' ? '2026-05-07T10:05:00+02:00' : '7 mei 2026';
+    }
+};
+
+try {
+    $tile_time = $xpath_for($twig->render('partial/tile-post.twig', [
+        'post' => $dated_post,
+        'region' => false,
+        'summary' => false,
+    ]))->query('//time')->item(0);
+    if ($tile_time?->getAttribute('datetime') !== '2026-05-07T10:05:00+02:00' || $tile_time->textContent !== '7 mei 2026') {
+        $failures[] = 'tile-post.twig (time): datetime ' . var_export($tile_time?->getAttribute('datetime'), true);
+    }
+} catch (\Twig\Error\Error $e) {
+    $failures[] = 'tile-post.twig (time): ' . $e->getMessage();
 }
 
 if ($failures) {
