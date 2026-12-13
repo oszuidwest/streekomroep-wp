@@ -72,7 +72,7 @@
     "league/commonmark": "^2.4",
     "nesbot/carbon": "^3.11",
     "symfony/yaml": "^8.0",
-    "timber/timber": "~2.5.1",
+    "timber/timber": "~2.6.0",
     "twig/markdown-extra": "^3.7"
   },
   "replace": {

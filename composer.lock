@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e1cbac6f1c482fd59ccad90d455ee3fb",
+    "content-hash": "ae9b2ffc5b0da45d8e339591fd3376e8",
     "packages": [
         {
             "name": "carbonphp/carbon-doctrine-types",
@@ -1365,19 +1365,20 @@
         },
         {
             "name": "timber/timber",
-            "version": "v2.5.2",
+            "version": "v2.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/timber/timber.git",
-                "reference": "f179f2ccd3c7e645906a8a33f4b74a3e496c34ff"
+                "reference": "85025a74e0249190f93750a8c1e88f9c41cd95f1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/timber/timber/zipball/f179f2ccd3c7e645906a8a33f4b74a3e496c34ff",
-                "reference": "f179f2ccd3c7e645906a8a33f4b74a3e496c34ff",
+                "url": "https://api.github.com/repos/timber/timber/zipball/85025a74e0249190f93750a8c1e88f9c41cd95f1",
+                "reference": "85025a74e0249190f93750a8c1e88f9c41cd95f1",
                 "shasum": ""
             },
             "require": {
+                "ext-xmlreader": "*",
                 "php": "^8.2",
                 "twig/twig": "^3.27"
             },
@@ -1431,23 +1432,27 @@
             "authors": [
                 {
                     "name": "Erik van der Bas",
-                    "email": "erik@basedonline.nl",
-                    "homepage": "https://basedonline.nl"
+                    "email": "erik@studiolemon.nl",
+                    "homepage": "https://studiolemon.nl",
+                    "role": "Maintainer"
                 },
                 {
                     "name": "Lukas Gächter",
                     "email": "lukas.gaechter@mind.ch",
-                    "homepage": "https://www.mind.ch"
+                    "homepage": "https://www.mind.ch",
+                    "role": "Maintainer"
                 },
                 {
                     "name": "Nicolas Lemoine",
                     "email": "nico@n5s.dev",
-                    "homepage": "https://n5s.dev"
+                    "homepage": "https://n5s.dev",
+                    "role": "Maintainer"
                 },
                 {
                     "name": "Jared Novack",
                     "email": "jared@upstatement.com",
-                    "homepage": "https://upstatement.com"
+                    "homepage": "https://upstatement.com",
+                    "role": "Original creator"
                 },
                 {
                     "name": "Timber Community",
@@ -1478,7 +1483,8 @@
                     "type": "open_collective"
                 }
             ],
-            "time": "2026-11-25T08:01:04+00:00"
+            "time": "2026-12-11T15:31:51+00:00",
+            "published-time": "2026-12-11T15:46:57+00:00"
         },
         {
             "name": "twig/markdown-extra",
@@ -3229,5 +3235,5 @@
     "platform-overrides": {
         "php": "8.4.1"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
