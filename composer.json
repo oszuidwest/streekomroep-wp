@@ -34,9 +34,13 @@
       "@test:imgproxy-format",
       "@test:fm-live",
       "@test:videojs-live",
-      "@test:videojs-fallback"
+      "@test:videojs-fallback",
+      "@test:tinymce",
+      "@test:dashboard"
     ],
     "test:search": "php tests/search-deduplication.php",
+    "test:tinymce": "php tests/tinymce.php",
+    "test:dashboard": "php tests/dashboard.php",
     "test:article-feed": "php tests/article-feed.php",
     "test:templates": "php tests/template-escaping.php",
     "test:responsive-images": "php tests/responsive-images.php",
@@ -72,7 +76,7 @@
     "league/commonmark": "^2.4",
     "nesbot/carbon": "^3.11",
     "symfony/yaml": "^8.0",
-    "timber/timber": "~2.5.1",
+    "timber/timber": "~2.6.0",
     "twig/markdown-extra": "^3.7"
   },
   "replace": {
