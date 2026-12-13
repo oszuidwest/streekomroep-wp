@@ -160,12 +160,13 @@ live-video-player {
    starts, so it never shows without Video.js. The offset follows the button, which is
    smaller in players under 22.5rem. */
 .video-duration {
-    @apply hidden pointer-events-none absolute left-1/2 top-[calc(50%+2.25rem)] z-30 -translate-x-1/2 rounded-full bg-black/60 px-2.5 py-1.5 text-sm leading-none font-bold tabular-nums text-white;
+    /* 8px under the play button, as a blurred glass pill. */
+    @apply hidden pointer-events-none absolute left-1/2 top-[calc(50%+37.5px)] z-30 -translate-x-1/2 rounded-full bg-black/50 px-3 py-[5px] text-sm leading-4 font-bold tabular-nums text-white backdrop-blur-md;
 }
 
 @container (width < 22.5rem) {
     .video-duration {
-        top: calc(50% + 1.75rem);
+        top: calc(50% + 29.5px);
     }
 }
 
