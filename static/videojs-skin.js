@@ -1,11 +1,9 @@
-// The skins keep their styling in their own shadow stylesheet, where the site CSS does
-// not reach (Video.js keeps these properties internal), so add these rules to it:
-// - the site radius for the control bar, its buttons and menus, like the player corners;
-// - the centre play button shows at once on page load instead of fading in, so it does
-//   not flash right after the native one it replaces. Its fades resume once playback
-//   starts.
+// Site CSS does not reach the skins' shadow stylesheet (Video.js keeps these properties
+// internal), so these rules go into it: the controls and menus follow the player's corner
+// radius, and the centre play button shows at once on load instead of fading in after the
+// native controls disappear; its fades resume once playback starts.
 const rules = [
-    '.media-skin { --media-control-radius: var(--radius-sm); --media-popup-radius: var(--radius-sm); --media-menu-item-radius: var(--radius-sm); }',
+    '.media-skin { --media-control-radius: var(--media-border-radius); --media-popup-radius: var(--media-border-radius); --media-menu-item-radius: var(--media-border-radius); }',
     '.media-skin .video-controls-center:not([data-started]) { transition: none; }',
 ];
 
