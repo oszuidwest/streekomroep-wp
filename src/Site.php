@@ -119,7 +119,7 @@ class Site extends \Timber\Site
     }
 
     /** Formats a video duration. */
-    public function format_duration($seconds)
+    public static function format_duration($seconds)
     {
         $seconds = (int) $seconds;
         if ($seconds >= 3600) {

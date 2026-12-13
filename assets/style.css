@@ -156,6 +156,20 @@ live-video-player {
     --media-border-radius: var(--radius-sm);
 }
 
+/* The duration under the centre play button. assets/videojs/skin.js shows it until playback
+   starts, so it never shows without Video.js. The offset follows the button, which is
+   smaller in players under 22.5rem. */
+.video-duration {
+    /* 8px under the play button, as a blurred glass pill. */
+    @apply hidden pointer-events-none absolute left-1/2 top-[calc(50%+37.5px)] z-30 -translate-x-1/2 rounded-full bg-black/55 px-3 py-[5px] text-sm leading-4 font-bold tabular-nums text-white backdrop-blur-md;
+}
+
+@container (width < 22.5rem) {
+    .video-duration {
+        top: calc(50% + 29px);
+    }
+}
+
 /* Details block. Consecutive ones share one frame. */
 .prose details.wp-block-details {
     @apply my-8 rounded-sm border border-gray-300 dark:border-gray-600 overflow-hidden;

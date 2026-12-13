@@ -32,12 +32,14 @@ class VideoRenderer
 
         // admin-ajax.php counts as admin, so is_admin() covers AJAX previews too.
         if (!is_feed() && !is_admin() && !wp_is_serving_rest_request()) {
+            $duration = $video->getDuration();
             $player = sprintf(
                 '<media-i18n><video-player poster="%s"><video-skin class="block size-full">'
-                . '<hlsjs-video src="%s" playsinline>%s</hlsjs-video></video-skin></video-player></media-i18n>',
+                . '<hlsjs-video src="%s" playsinline>%s</hlsjs-video>%s</video-skin></video-player></media-i18n>',
                 $posterUrl,
                 esc_url($video->getPlaylistUrl()),
-                $player
+                $player,
+                $duration ? '<span class="video-duration">' . Site::format_duration($duration) . '</span>' : ''
             );
         }
 

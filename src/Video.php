@@ -72,7 +72,7 @@ class Video
 
     public function getDuration()
     {
-        return $this->data->length;
+        return $this->data->length ?? 0;
     }
 
     public function getSources(): array
