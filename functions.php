@@ -963,16 +963,11 @@ function zw_enqueue_fm_live_assets()
 add_action('wp_enqueue_scripts', 'zw_enqueue_fm_live_assets', 21);
 
 /**
- * Enqueues a Video.js player preset ('video' or 'live-video').
- *
- * Players that only play a plain media file, such as audio fragments, pass $hls = false
- * to skip the hls.js engine.
+ * Enqueues a Video.js player preset ('video' or 'live-video'), with hls.js unless $hls is false.
  */
 function zw_require_videojs(string $preset = 'video', bool $hls = true)
 {
-    // `npm run build` bundles these from @videojs/cdn into dist/videojs; the entries share
-    // chunks, so a page loads about a dozen files instead of about 160 from jsDelivr (#315).
-    // Its global.css is part of style.css.
+    // `npm run build` bundles these from @videojs/cdn into dist/videojs; its global.css is part of style.css.
     $base_url = get_theme_file_uri('dist/videojs/');
     $version = wp_get_theme()->get('Version');
 
@@ -981,7 +976,7 @@ function zw_require_videojs(string $preset = 'video', bool $hls = true)
     wp_enqueue_script_module('videojs-' . $preset, $base_url . $preset . '.js', [], $version);
     // Inline and classic, so it runs in the head before the players are parsed.
     if (!wp_script_is('zw-videojs-fallback')) {
-        wp_register_script('zw-videojs-fallback', false, [], $version);
+        wp_register_script('zw-videojs-fallback', false);
         wp_enqueue_script('zw-videojs-fallback');
         wp_add_inline_script('zw-videojs-fallback', file_get_contents(get_theme_file_path('static/videojs-fallback.js')));
     }

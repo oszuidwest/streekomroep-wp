@@ -27,9 +27,6 @@ if ($timber_post->post_type == 'fragment') {
     /** @var Fragment $timber_post */
     $context['posts'] = fragment_get_posts($timber_post->id);
     $context['embed'] = $timber_post->getEmbed();
-    if ($context['embed']) {
-        zw_require_videojs(hls: !$timber_post->isAudio());
-    }
 }
 
 $relatedPosts = fn (string $taxonomy, int $termId, string $postType, bool $includeChildren = true) => Timber::get_posts(
@@ -222,9 +219,6 @@ if ($timber_post->post_gekoppeld_fragment) {
         }
 
         $context['embed'] = $fragment->getEmbed($posterUrl);
-        if ($context['embed']) {
-            zw_require_videojs(hls: !$fragment->isAudio());
-        }
     }
 }
 

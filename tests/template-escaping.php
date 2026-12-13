@@ -36,11 +36,6 @@ function is_admin(): bool
     return false;
 }
 
-function wp_doing_ajax(): bool
-{
-    return false;
-}
-
 function wp_is_serving_rest_request(): bool
 {
     return false;
@@ -295,17 +290,17 @@ $check_hooks(
 
 // One render covers quotes, entities, a </script> URL, malformed UTF-8 and an empty stream field.
 $tv_poster = 'https://example.test/p.jpg</script><script>alert(4)</script>';
-$tv_page = new class ($tv_poster) {
+$tv_post = fn (array $meta) => new class ($meta) {
     public string $title = "TV &quot;Live&quot; \xC3";
     public string $link = 'https://example.test/tv/';
 
-    public function __construct(private string $poster)
+    public function __construct(private array $meta)
     {
     }
 
-    public function meta(string $key): ?string
+    public function meta(string $key): mixed
     {
-        return $key === 'tv_webplayer_poster' ? $this->poster : null;
+        return $this->meta[$key] ?? null;
     }
 
     public function date(): string
@@ -315,7 +310,7 @@ $tv_page = new class ($tv_poster) {
 };
 
 $tv_scripts = $xpath_for($twig->load('page-tv-player.twig')->renderBlock('head', [
-    'post' => $tv_page,
+    'post' => $tv_post(['tv_webplayer_poster' => $tv_poster]),
     'tv_today' => [['name' => 'Het "Nieuws"'], ['name' => 'Sport &amp; Zo']],
 ]))->query('//script');
 $tv_data = json_decode((string) $tv_scripts->item(0)?->textContent, true);
@@ -337,18 +332,6 @@ if (
 }
 
 // Player URLs come from page and fragment settings; both attribute and protocol payloads must be neutralised.
-$tv_post = fn (array $meta) => new class ($meta) {
-    public string $title = 'Kanaal';
-
-    public function __construct(private array $meta)
-    {
-    }
-
-    public function meta(string $key): mixed
-    {
-        return $this->meta[$key] ?? null;
-    }
-};
 $tv_meta = [
     'tv_webplayer_poster' => 'https://example.test/poster.jpg' . $attribute_payload,
     'tv_webplayer_hls_stream' => 'https://example.test/live.m3u8' . $attribute_payload,
@@ -375,21 +358,13 @@ foreach (['no stream' => null, 'unsafe stream' => $protocol_payload] as $label =
     );
 }
 
-$audio_fragment = new class ($protocol_payload) {
-    public mixed $thumbnail = null;
-
-    public function __construct(private string $payload)
-    {
-    }
-
-    public function meta(string $key, array $options = []): mixed
-    {
-        return $key === 'fragment_url' ? $this->payload : null;
-    }
-};
 $check(
     'partial/player-audio-fragment.twig',
-    $twig->render('partial/player-audio-fragment.twig', ['fragment' => $audio_fragment, 'poster_url' => 'https://example.test/poster.jpg' . $attribute_payload]),
+    $twig->render('partial/player-audio-fragment.twig', [
+        'fragment' => (object) ['thumbnail' => null],
+        'src' => $protocol_payload,
+        'poster_url' => 'https://example.test/poster.jpg' . $attribute_payload,
+    ]),
     ['javascript:', '" onerror="'],
     ['poster="https://example.test/poster.jpg', '<video src=""', ' controls autoplay']
 );

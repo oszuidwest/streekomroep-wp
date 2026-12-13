@@ -11,6 +11,6 @@ const rules = [
 
 for (const tag of ['video-skin', 'live-video-skin']) {
     customElements.whenDefined(tag).then((skin) => {
-        rules.forEach((rule) => skin.styles?.insertRule?.(rule, skin.styles.cssRules.length));
+        rules.forEach((rule) => skin.styles.insertRule?.(rule, skin.styles.cssRules.length));
     });
 }

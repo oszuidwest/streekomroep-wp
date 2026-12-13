@@ -18,25 +18,24 @@ class VideoRenderer
     public static function renderPlayer(Video $video, ?string $posterUrl = null): string
     {
         $posterUrl = esc_url($posterUrl ?: (string) $video->getThumbnail());
-        $native = sprintf(
+        $player = sprintf(
             '<video slot="media" controls preload="none" playsinline poster="%s" src="%s" style="width: 100%%; height: 100%%;"></video>',
             $posterUrl,
             esc_url($video->getMP4Url() ?: $video->getPlaylistUrl())
         );
 
-        if (is_feed() || is_admin() || wp_doing_ajax() || wp_is_serving_rest_request()) {
-            return sprintf('<div class="not-prose" style="aspect-ratio: %f;">%s</div>', $video->getAspectRatio(), $native);
+        // admin-ajax.php counts as admin, so is_admin() covers AJAX previews too.
+        if (!is_feed() && !is_admin() && !wp_is_serving_rest_request()) {
+            $player = sprintf(
+                '<media-i18n><video-player poster="%s"><video-skin class="block size-full">'
+                . '<hlsjs-video src="%s" playsinline>%s</hlsjs-video></video-skin></video-player></media-i18n>',
+                $posterUrl,
+                esc_url($video->getPlaylistUrl()),
+                $player
+            );
         }
 
-        return sprintf(
-            '<div class="not-prose" style="aspect-ratio: %f;"><media-i18n><video-player poster="%s">'
-            . '<video-skin class="block size-full"><hlsjs-video src="%s" playsinline>%s</hlsjs-video></video-skin>'
-            . '</video-player></media-i18n></div>',
-            $video->getAspectRatio(),
-            $posterUrl,
-            esc_url($video->getPlaylistUrl()),
-            $native
-        );
+        return sprintf('<div class="not-prose" style="aspect-ratio: %f;">%s</div>', $video->getAspectRatio(), $player);
     }
 
     /**

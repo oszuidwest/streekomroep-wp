@@ -1,8 +1,8 @@
 // Every player wraps a native <video controls>, so it still plays without JavaScript.
-// With JavaScript the native controls would show until Video.js defines the player, a
-// different play button that flashes before Video.js draws its own. This script runs
-// inline in the head: it removes the native controls as the players are parsed, and
-// puts them back on load for any player that Video.js did not define (a file failed).
+// Video.js does not remove those controls (videojs/v10#1160), so they would show next to
+// the skin. This script runs inline in the head: it removes them as the players are
+// parsed, and puts them back once the player modules ran for any player that Video.js
+// did not define (a file failed).
 const zwNativeControls = [];
 const zwControlsObserver = new MutationObserver(() => {
     document.querySelectorAll('video-player video[controls], live-video-player video[controls]').forEach((video) => {
@@ -12,7 +12,8 @@ const zwControlsObserver = new MutationObserver(() => {
 });
 zwControlsObserver.observe(document.documentElement, {childList: true, subtree: true});
 
-addEventListener('load', () => {
+// Module scripts run before DOMContentLoaded.
+addEventListener('DOMContentLoaded', () => {
     zwControlsObserver.disconnect();
     zwNativeControls.forEach((video) => {
         if (!customElements.get(video.closest('video-player, live-video-player')?.localName)) {
