@@ -156,6 +156,23 @@ live-video-player {
     --media-border-radius: var(--radius-sm);
 }
 
+/* The duration under the centre play button, shown with that button once Video.js runs.
+   The offset follows the button, which is smaller in players under 22.5rem.
+   assets/videojs/skin.js hides it when playback starts. */
+.video-duration {
+    @apply pointer-events-none absolute left-1/2 top-[calc(50%+2.25rem)] z-30 -translate-x-1/2 rounded-full bg-black/60 px-2.5 py-1.5 text-sm leading-none font-bold tabular-nums text-white;
+}
+
+video-skin:not(:defined) > .video-duration {
+    display: none;
+}
+
+@container (width < 22.5rem) {
+    .video-duration {
+        top: calc(50% + 1.75rem);
+    }
+}
+
 /* Details block. Consecutive ones share one frame. */
 .prose details.wp-block-details {
     @apply my-8 rounded-sm border border-gray-300 dark:border-gray-600 overflow-hidden;

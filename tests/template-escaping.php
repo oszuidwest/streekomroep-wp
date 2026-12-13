@@ -380,6 +380,7 @@ $bunny_video = new \Streekomroep\Video(
         'height' => 9,
         'thumbnailFileName' => 't.jpg',
         'availableResolutions' => '360p,720p,1080p',
+        'length' => 508,
     ]
 );
 $check(
@@ -390,6 +391,7 @@ $check(
         'poster="https://example.test/poster.jpg',
         '<hlsjs-video src="https://cdn.example.test/g/playlist.m3u8" playsinline><video slot="media" controls',
         'src="https://cdn.example.test/g/play_720p.mp4"',
+        '</hlsjs-video><span class="video-duration">8:28</span></video-skin>',
     ]
 );
 

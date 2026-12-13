@@ -34,10 +34,11 @@ class VideoRenderer
         if (!is_feed() && !is_admin() && !wp_is_serving_rest_request()) {
             $player = sprintf(
                 '<media-i18n><video-player poster="%s"><video-skin class="block size-full">'
-                . '<hlsjs-video src="%s" playsinline>%s</hlsjs-video></video-skin></video-player></media-i18n>',
+                . '<hlsjs-video src="%s" playsinline>%s</hlsjs-video>%s</video-skin></video-player></media-i18n>',
                 $posterUrl,
                 esc_url($video->getPlaylistUrl()),
-                $player
+                $player,
+                $video->getDuration() ? '<span class="video-duration">' . Site::format_duration($video->getDuration()) . '</span>' : ''
             );
         }
 
