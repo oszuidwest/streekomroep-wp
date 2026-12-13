@@ -1,8 +1,22 @@
-// Every player wraps a native <video controls>, so it still plays when the Video.js
-// modules do not load (no JavaScript, a blocked CDN). Once the player is defined it
-// draws its own controls, so the native ones go. Without hlsjs-video.js the player
-// still plays that native <video> itself.
-document.querySelectorAll('video-player video[controls], live-video-player video[controls]').forEach((video) => {
-    const player = video.closest('video-player, live-video-player');
-    customElements.whenDefined(player.localName).then(() => video.removeAttribute('controls'));
+// Every player wraps a native <video controls>, so it still plays without JavaScript.
+// With JavaScript the native controls would show until Video.js defines the player, a
+// different play button that flashes before Video.js draws its own. This script runs
+// inline in the head: it removes the native controls as the players are parsed, and
+// puts them back on load for any player that Video.js did not define (a file failed).
+const zwNativeControls = [];
+const zwControlsObserver = new MutationObserver(() => {
+    document.querySelectorAll('video-player video[controls], live-video-player video[controls]').forEach((video) => {
+        video.removeAttribute('controls');
+        zwNativeControls.push(video);
+    });
+});
+zwControlsObserver.observe(document.documentElement, {childList: true, subtree: true});
+
+addEventListener('load', () => {
+    zwControlsObserver.disconnect();
+    zwNativeControls.forEach((video) => {
+        if (!customElements.get(video.closest('video-player, live-video-player').localName)) {
+            video.setAttribute('controls', '');
+        }
+    });
 });

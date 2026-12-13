@@ -4,62 +4,51 @@ import test from 'node:test';
 
 const fallbackSource = readFileSync(new URL('../static/videojs-fallback.js', import.meta.url), 'utf8');
 
-// Runs the script against fake globals; define(tag) resolves whenDefined(tag).
-function load(videos) {
-    const definitions = new Map();
-    const definition = (tag) => {
-        if (!definitions.has(tag)) {
-            let resolve;
-            const promise = new Promise((done) => {
-                resolve = done;
-            });
-            definitions.set(tag, {promise, resolve});
-        }
-        return definitions.get(tag);
-    };
-    const fakeDocument = {
-        querySelectorAll(selector) {
-            assert.equal(selector, 'video-player video[controls], live-video-player video[controls]');
-            return videos;
-        },
-    };
-    const fakeCustomElements = {whenDefined: (tag) => definition(tag).promise};
-    new Function('customElements', 'document', fallbackSource)(fakeCustomElements, fakeDocument);
-    return {
-        async define(tag) {
-            definition(tag).resolve();
-            await new Promise((done) => setImmediate(done));
-        },
-    };
-}
-
 function nativeVideo(playerTag) {
     const attributes = new Set(['controls']);
     return {
         attributes,
-        closest(selector) {
-            assert.equal(selector, 'video-player, live-video-player');
-            return {localName: playerTag};
-        },
-        removeAttribute(name) {
-            attributes.delete(name);
-        },
+        closest: () => ({localName: playerTag}),
+        removeAttribute: (name) => attributes.delete(name),
+        setAttribute: (name) => attributes.add(name),
     };
 }
 
-test('native controls stay until their own player is defined', async () => {
+test('native controls go as the players are parsed and return only for an undefined player', () => {
     const onDemand = nativeVideo('video-player');
     const live = nativeVideo('live-video-player');
-    const players = load([onDemand, live]);
-    await new Promise((done) => setImmediate(done));
-    // A blocked or missing Video.js module never defines the player.
-    assert.ok(onDemand.attributes.has('controls'));
-    assert.ok(live.attributes.has('controls'));
+    let parsed = [];
+    let mutated;
+    let loaded;
+    const fakeDocument = {
+        documentElement: {},
+        querySelectorAll: () => parsed.filter((video) => video.attributes.has('controls')),
+    };
+    class FakeObserver {
+        constructor(callback) {
+            mutated = callback;
+        }
+        observe() {}
+        disconnect() {}
+    }
+    const fakeCustomElements = {get: (tag) => (tag === 'video-player' ? class {} : undefined)};
+    new Function('document', 'MutationObserver', 'addEventListener', 'customElements', fallbackSource)(
+        fakeDocument,
+        FakeObserver,
+        (event, listener) => {
+            assert.equal(event, 'load');
+            loaded = listener;
+        },
+        fakeCustomElements,
+    );
 
-    await players.define('video-player');
+    parsed = [onDemand, live];
+    mutated();
+    assert.ok(!onDemand.attributes.has('controls'));
+    assert.ok(!live.attributes.has('controls'));
+
+    // Video.js defined video-player, but live-video.js failed to load.
+    loaded();
     assert.ok(!onDemand.attributes.has('controls'));
     assert.ok(live.attributes.has('controls'));
-
-    await players.define('live-video-player');
-    assert.ok(!live.attributes.has('controls'));
 });
