@@ -15,7 +15,7 @@ zwControlsObserver.observe(document.documentElement, {childList: true, subtree: 
 addEventListener('load', () => {
     zwControlsObserver.disconnect();
     zwNativeControls.forEach((video) => {
-        if (!customElements.get(video.closest('video-player, live-video-player').localName)) {
+        if (!customElements.get(video.closest('video-player, live-video-player')?.localName)) {
             video.setAttribute('controls', '');
         }
     });

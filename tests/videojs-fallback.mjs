@@ -28,7 +28,10 @@ test('native controls go as the players are parsed and return only for an undefi
         constructor(callback) {
             mutated = callback;
         }
-        observe() {}
+        observe(root, options) {
+            assert.equal(root, fakeDocument.documentElement);
+            assert.deepEqual(options, {childList: true, subtree: true});
+        }
         disconnect() {}
     }
     const fakeCustomElements = {get: (tag) => (tag === 'video-player' ? class {} : undefined)};
