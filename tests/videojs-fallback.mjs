@@ -5,19 +5,15 @@ import vm from 'node:vm';
 
 const fallbackSource = readFileSync(new URL('../static/videojs-fallback.js', import.meta.url), 'utf8');
 
-function nativeVideo(playerTag) {
-    return {
-        controls: true,
-        closest: () => ({localName: playerTag}),
-    };
-}
-
 test('native controls go as the players are parsed and return only for an undefined player', () => {
-    const onDemand = nativeVideo('video-player');
-    const live = nativeVideo('live-video-player');
+    const onDemand = {
+        controls: true,
+        matches: (selector) => selector === ':is(video-player, live-video-player):defined video',
+    };
+    const live = {controls: true, matches: () => false};
     let parsed = [];
     let mutated;
-    let loaded;
+    const events = new EventTarget();
     const fakeDocument = {
         documentElement: {},
         querySelectorAll: () => parsed.filter((video) => video.controls),
@@ -32,15 +28,10 @@ test('native controls go as the players are parsed and return only for an undefi
         }
         disconnect() {}
     }
-    const fakeCustomElements = {get: (tag) => (tag === 'video-player' ? class {} : undefined)};
     vm.runInNewContext(fallbackSource, {
         document: fakeDocument,
         MutationObserver: FakeObserver,
-        addEventListener: (event, listener) => {
-            assert.equal(event, 'DOMContentLoaded');
-            loaded = listener;
-        },
-        customElements: fakeCustomElements,
+        addEventListener: events.addEventListener.bind(events),
     });
 
     parsed = [onDemand, live];
@@ -49,7 +40,7 @@ test('native controls go as the players are parsed and return only for an undefi
     assert.ok(!live.controls);
 
     // Video.js defined video-player, but live-video.js failed to load.
-    loaded();
+    events.dispatchEvent(new Event('DOMContentLoaded'));
     assert.ok(!onDemand.controls);
     assert.ok(live.controls);
 });

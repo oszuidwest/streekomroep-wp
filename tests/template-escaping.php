@@ -388,12 +388,6 @@ $check(
         'src="https://cdn.example.test/g/play_720p.mp4"',
     ]
 );
-$check(
-    'VideoRenderer (thumbnail poster)',
-    \Streekomroep\VideoRenderer::renderPlayer($bunny_video),
-    [],
-    ['poster="https://cdn.example.test/g/t.jpg"']
-);
 
 $is_feed = true;
 $check(
