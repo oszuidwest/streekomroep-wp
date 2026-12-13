@@ -24,8 +24,8 @@ class Fragment extends Post
             $embed = VideoRenderer::renderFromUrl($url, $posterUrl);
             if ($embed) {
                 zw_require_videojs();
+                return $embed;
             }
-            return $embed ?: null;
         } elseif ($type === self::TYPE_AUDIO) {
             if (!$posterUrl && ($thumbnail = $this->thumbnail())) {
                 $posterUrl = zw_imgproxy($thumbnail, 1280, 720);
