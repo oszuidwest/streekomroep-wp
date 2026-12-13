@@ -984,10 +984,6 @@ function zw_require_videojs(string $preset = 'video', bool $hls = true)
     if ($hls) {
         wp_enqueue_script_module('videojs-hlsjs-video', $base_url . 'media/hlsjs-video.js', [], $version);
     }
-
-    if ($preset === 'live-video') {
-        wp_enqueue_script_module('zw-videojs-live', get_theme_file_uri('static/videojs-live.js'), [], $version);
-    }
 }
 
 function zw_maybe_enqueue_videojs()

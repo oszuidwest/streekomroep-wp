@@ -35,7 +35,7 @@
                     <live-video-player poster="{{ live_poster }}">
                         <live-video-skin class="block size-full">
                             {# The native <video> plays the stream where Video.js does not run and the browser plays HLS itself. #}
-                            <hlsjs-video autoplay playsinline{% if live_src %} data-live-src="{{ live_src }}"{% endif %}>
+                            <hlsjs-video autoplay playsinline{% if live_src %} src="{{ live_src }}"{% endif %}>
                                 <video slot="media" controls preload="none" playsinline poster="{{ live_poster }}"{% if live_src %} src="{{ live_src }}"{% endif %} style="width: 100%; height: 100%;"></video>
                             </hlsjs-video>
                         </live-video-skin>

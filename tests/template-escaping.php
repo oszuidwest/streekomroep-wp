@@ -356,9 +356,9 @@ $check(
     ['" onerror="'],
     [
         'poster="https://example.test/poster.jpg',
-        'data-live-src="https://example.test/live.m3u8',
+        '<hlsjs-video autoplay playsinline src="https://example.test/live.m3u8',
         '<video slot="media" controls preload="none" playsinline poster="https://example.test/poster.jpg',
-        ' src="https://example.test/live.m3u8',
+        '" src="https://example.test/live.m3u8',
     ]
 );
 
@@ -367,7 +367,7 @@ foreach (['no stream' => null, 'unsafe stream' => $protocol_payload] as $label =
     $check(
         sprintf('page-tv-player.twig (%s)', $label),
         $twig->render('page-tv-player.twig', ['tv_channels' => [], 'post' => $tv_post(['tv_webplayer_hls_stream' => $stream])]),
-        ['data-live-src', 'javascript:', ' src="'],
+        ['javascript:', ' src="'],
         ['<hlsjs-video autoplay playsinline>', '<video slot="media" controls']
     );
 }
