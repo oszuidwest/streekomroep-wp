@@ -30,7 +30,7 @@ class Fragment extends Post
             if (!$posterUrl && ($thumbnail = $this->thumbnail())) {
                 $posterUrl = zw_imgproxy($thumbnail, 1280, 720);
             }
-            zw_require_videojs(hls: false);
+            zw_require_videojs('audio');
             return Timber::compile('partial/player-audio-fragment.twig', [
                 'src' => $url,
                 'poster_url' => $posterUrl,

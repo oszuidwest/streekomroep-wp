@@ -39,7 +39,7 @@ npm install
 npm run build
 ```
 
-The last command compiles minified CSS from `assets/` into `dist/` and bundles Video.js from the pinned `@videojs/cdn` package into `dist/videojs/`, so the players load from the theme instead of a CDN.
+The last command compiles minified CSS from `assets/` into `dist/` and bundles each player in `assets/videojs/` with the pinned `@videojs/cdn` package into one module in `dist/videojs/`, so the players load from the theme instead of a CDN.
 
 ### Quality checks
 

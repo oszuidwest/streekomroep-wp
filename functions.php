@@ -963,27 +963,17 @@ function zw_enqueue_fm_live_assets()
 add_action('wp_enqueue_scripts', 'zw_enqueue_fm_live_assets', 21);
 
 /**
- * Enqueues a Video.js player preset ('video' or 'live-video'), with hls.js unless $hls is false.
+ * Enqueues a Video.js player: 'video' (Bunny, with hls.js), 'live-video' or 'audio'.
  */
-function zw_require_videojs(string $preset = 'video', bool $hls = true)
+function zw_require_videojs(string $player = 'video')
 {
-    // `npm run build` bundles these from @videojs/cdn into dist/videojs; its global.css is part of style.css.
-    $base_url = get_theme_file_uri('dist/videojs/');
-    $version = wp_get_theme()->get('Version');
-
-    // The locale loads before the player to avoid a flash of English labels.
-    wp_enqueue_script_module('videojs-nl', $base_url . 'locales/nl.js', [], $version);
-    wp_enqueue_script_module('videojs-' . $preset, $base_url . $preset . '.js', [], $version);
+    // `npm run build` bundles assets/videojs into dist/videojs; Video.js's global.css is part of style.css.
+    wp_enqueue_script_module('zw-videojs-' . $player, get_theme_file_uri('dist/videojs/' . $player . '.js'), [], wp_get_theme()->get('Version'));
     // Inline and classic, so it runs in the head before the players are parsed.
     if (wp_register_script('zw-videojs-fallback', false)) {
         wp_add_inline_script('zw-videojs-fallback', file_get_contents(get_theme_file_path('static/videojs-fallback.js')));
     }
     wp_enqueue_script('zw-videojs-fallback');
-    wp_enqueue_script_module('zw-videojs-skin', get_theme_file_uri('static/videojs-skin.js'), [], $version);
-
-    if ($hls) {
-        wp_enqueue_script_module('videojs-hlsjs-video', $base_url . 'media/hlsjs-video.js', [], $version);
-    }
 }
 
 function zw_maybe_enqueue_videojs()
