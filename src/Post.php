@@ -12,11 +12,6 @@ class Post extends \Timber\Post
 
     public function region()
     {
-        return $this->resolveRegion();
-    }
-
-    protected function resolveRegion()
-    {
         if ($this->_region === null) {
             $id = yoast_get_primary_term_id('regio', $this->ID);
             $this->_region = $id ? Timber::get_term($id) : ($this->terms('regio')[0] ?? false);
@@ -36,9 +31,6 @@ class Post extends \Timber\Post
 
     public function topic()
     {
-        if (!$this->_topic) {
-            $this->_topic = $this->terms('dossier')[0] ?? null;
-        }
-        return $this->_topic;
+        return $this->_topic ??= ($this->terms('dossier')[0] ?? null);
     }
 }

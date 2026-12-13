@@ -24,9 +24,12 @@ function get_post_type_archive_link(string $post_type): string
     return 'https://example.test/' . $post_type;
 }
 
-// The test only needs base.twig's content block.
+// The tests only need base.twig's content block, and no tile thumbnails.
 $loader = new \Twig\Loader\ChainLoader([
-    new \Twig\Loader\ArrayLoader(['base.twig' => '{% block content %}{% endblock %}']),
+    new \Twig\Loader\ArrayLoader([
+        'base.twig' => '{% block content %}{% endblock %}',
+        'partial/post-thumbnail-4-3.twig' => '',
+    ]),
     new \Twig\Loader\FilesystemLoader(__DIR__ . '/../templates'),
 ]);
 
@@ -34,8 +37,6 @@ $loader = new \Twig\Loader\ChainLoader([
 $twig = new \Twig\Environment($loader, ['autoescape' => false, 'strict_variables' => false]);
 $twig->addFunction(new \Twig\TwigFunction('function', fn ($name, ...$args) => $name(...$args)));
 $twig->addFunction(new \Twig\TwigFunction('icon', fn () => ''));
-$twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset', fn () => ''));
-$twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset_widths', fn () => ''));
 $twig->addFilter(new \Twig\TwigFilter('plain', fn (?string $text) => html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 $twig->addFilter(new \Twig\TwigFilter('imgproxy', fn ($src, $width, $height) => $src . '?w=' . $width . '&h=' . $height));
 
