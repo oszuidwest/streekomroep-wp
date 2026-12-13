@@ -166,7 +166,7 @@ live-video-player {
 
 @container (width < 22.5rem) {
     .video-duration {
-        top: calc(50% + 29.5px);
+        top: calc(50% + 29px);
     }
 }
 
