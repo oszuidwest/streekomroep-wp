@@ -156,15 +156,11 @@ live-video-player {
     --media-border-radius: var(--radius-sm);
 }
 
-/* The duration under the centre play button, shown with that button once Video.js runs.
-   The offset follows the button, which is smaller in players under 22.5rem.
-   assets/videojs/skin.js hides it when playback starts. */
+/* The duration under the centre play button. assets/videojs/skin.js shows it until playback
+   starts, so it never shows without Video.js. The offset follows the button, which is
+   smaller in players under 22.5rem. */
 .video-duration {
-    @apply pointer-events-none absolute left-1/2 top-[calc(50%+2.25rem)] z-30 -translate-x-1/2 rounded-full bg-black/60 px-2.5 py-1.5 text-sm leading-none font-bold tabular-nums text-white;
-}
-
-video-skin:not(:defined) > .video-duration {
-    display: none;
+    @apply hidden pointer-events-none absolute left-1/2 top-[calc(50%+2.25rem)] z-30 -translate-x-1/2 rounded-full bg-black/60 px-2.5 py-1.5 text-sm leading-none font-bold tabular-nums text-white;
 }
 
 @container (width < 22.5rem) {

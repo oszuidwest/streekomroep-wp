@@ -99,6 +99,10 @@ if ($duplicate !== VideoCollection::forTvShow(10)[0]) {
     $failures[] = 'duplicate GUID: expected the newest available episode from the sorted list';
 }
 
+if ($duplicate?->getDuration() !== 0) {
+    $failures[] = 'stored episode without a length: expected zero duration';
+}
+
 if (VideoCollection::findVideo(10, 'missing') !== null || VideoCollection::forTvShow(11) !== []) {
     $failures[] = 'lookup: expected no episode for an unknown GUID or non-array meta';
 }
