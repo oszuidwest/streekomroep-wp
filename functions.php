@@ -1058,7 +1058,8 @@ function zw_imgproxy($src, $width, $height)
 
     $settings = zw_imgproxy_settings();
     if (in_array('', $settings, true)) {
-        return \Timber\ImageHelper::resize($src, $width, $height);
+        // External images (Bunny) load directly; Timber would download a copy into uploads.
+        return \Timber\URLHelper::is_external_content($src) ? $src : \Timber\ImageHelper::resize($src, $width, $height);
     }
 
     ['key' => $key, 'salt' => $salt, 'host' => $host] = $settings;
