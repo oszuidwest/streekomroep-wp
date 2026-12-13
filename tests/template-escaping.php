@@ -24,9 +24,12 @@ function get_post_type_archive_link(string $post_type): string
     return 'https://example.test/' . $post_type;
 }
 
-// The test only needs base.twig's content block.
+// The tests only need base.twig's content block, and no tile thumbnails.
 $loader = new \Twig\Loader\ChainLoader([
-    new \Twig\Loader\ArrayLoader(['base.twig' => '{% block content %}{% endblock %}']),
+    new \Twig\Loader\ArrayLoader([
+        'base.twig' => '{% block content %}{% endblock %}',
+        'partial/post-thumbnail-4-3.twig' => '',
+    ]),
     new \Twig\Loader\FilesystemLoader(__DIR__ . '/../templates'),
 ]);
 
@@ -310,6 +313,21 @@ if (
 ) {
     $failures[] = 'page-tv-player.twig (JSON-LD): ' . $tv_scripts->length . ' script element(s), data ' . json_encode($tv_data);
 }
+
+// The datetime attribute comes from the post timestamp, not from the localized display date.
+$dated_post = new class {
+    public function date(?string $format = null): string
+    {
+        return $format === 'c' ? '2026-05-07T10:05:00+02:00' : '7 mei 2026';
+    }
+};
+
+$check(
+    'tile-post.twig (time)',
+    $twig->render('partial/tile-post.twig', ['post' => $dated_post, 'region' => false, 'summary' => false]),
+    [],
+    ['<time datetime="2026-05-07T10:05:00+02:00">7 mei 2026</time>']
+);
 
 if ($failures) {
     fwrite(STDERR, implode(PHP_EOL, $failures) . PHP_EOL);
