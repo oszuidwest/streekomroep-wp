@@ -361,7 +361,6 @@ foreach (['no stream' => null, 'unsafe stream' => $protocol_payload] as $label =
 $check(
     'partial/player-audio-fragment.twig',
     $twig->render('partial/player-audio-fragment.twig', [
-        'fragment' => (object) ['thumbnail' => null],
         'src' => $protocol_payload,
         'poster_url' => 'https://example.test/poster.jpg' . $attribute_payload,
     ]),

@@ -27,9 +27,11 @@ class Fragment extends Post
             }
             return $embed ?: null;
         } elseif ($type === self::TYPE_AUDIO) {
+            if (!$posterUrl && ($thumbnail = $this->thumbnail())) {
+                $posterUrl = zw_imgproxy($thumbnail, 1280, 720);
+            }
             zw_require_videojs(hls: false);
             return Timber::compile('partial/player-audio-fragment.twig', [
-                'fragment' => $this,
                 'src' => $url,
                 'poster_url' => $posterUrl,
             ]);

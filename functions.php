@@ -975,11 +975,10 @@ function zw_require_videojs(string $preset = 'video', bool $hls = true)
     wp_enqueue_script_module('videojs-nl', $base_url . 'locales/nl.js', [], $version);
     wp_enqueue_script_module('videojs-' . $preset, $base_url . $preset . '.js', [], $version);
     // Inline and classic, so it runs in the head before the players are parsed.
-    if (!wp_script_is('zw-videojs-fallback')) {
-        wp_register_script('zw-videojs-fallback', false);
-        wp_enqueue_script('zw-videojs-fallback');
+    if (wp_register_script('zw-videojs-fallback', false)) {
         wp_add_inline_script('zw-videojs-fallback', file_get_contents(get_theme_file_path('static/videojs-fallback.js')));
     }
+    wp_enqueue_script('zw-videojs-fallback');
     wp_enqueue_script_module('zw-videojs-skin', get_theme_file_uri('static/videojs-skin.js'), [], $version);
 
     if ($hls) {

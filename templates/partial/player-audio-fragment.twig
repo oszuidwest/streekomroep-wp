@@ -1,8 +1,4 @@
-{% set poster = poster_url|default(null) %}
-{% if not poster and fragment.thumbnail %}
-    {% set poster = fragment.thumbnail.src|imgproxy(1280, 720) %}
-{% endif %}
-{% set poster = function('esc_url', poster|default('')) %}
+{% set poster = function('esc_url', poster_url|default('')) %}
 <div class="aspect-video">
     <media-i18n>
         <video-player poster="{{ poster }}">

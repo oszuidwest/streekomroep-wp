@@ -6,12 +6,9 @@ import vm from 'node:vm';
 const fallbackSource = readFileSync(new URL('../static/videojs-fallback.js', import.meta.url), 'utf8');
 
 function nativeVideo(playerTag) {
-    const attributes = new Set(['controls']);
     return {
-        attributes,
+        controls: true,
         closest: () => ({localName: playerTag}),
-        removeAttribute: (name) => attributes.delete(name),
-        setAttribute: (name) => attributes.add(name),
     };
 }
 
@@ -23,7 +20,7 @@ test('native controls go as the players are parsed and return only for an undefi
     let loaded;
     const fakeDocument = {
         documentElement: {},
-        querySelectorAll: () => parsed.filter((video) => video.attributes.has('controls')),
+        querySelectorAll: () => parsed.filter((video) => video.controls),
     };
     class FakeObserver {
         constructor(callback) {
@@ -48,11 +45,11 @@ test('native controls go as the players are parsed and return only for an undefi
 
     parsed = [onDemand, live];
     mutated();
-    assert.ok(!onDemand.attributes.has('controls'));
-    assert.ok(!live.attributes.has('controls'));
+    assert.ok(!onDemand.controls);
+    assert.ok(!live.controls);
 
     // Video.js defined video-player, but live-video.js failed to load.
     loaded();
-    assert.ok(!onDemand.attributes.has('controls'));
-    assert.ok(live.attributes.has('controls'));
+    assert.ok(!onDemand.controls);
+    assert.ok(live.controls);
 });

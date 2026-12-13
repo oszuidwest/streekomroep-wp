@@ -9,15 +9,7 @@
                 {{ embed }}
             {% elseif post.thumbnail %}
                 {# Without a player, for example when Bunny did not answer, the image takes its place. #}
-                {{ responsive.render(
-                    src: post.thumbnail.src,
-                    width: 960,
-                    height: 540,
-                    sizes: '(min-width: 960px) 960px, 100vw',
-                    alt: post.thumbnail.alt|default(post.title),
-                    class: 'w-full aspect-video object-cover',
-                    loading: 'eager',
-                ) }}
+                {{ responsive.featured(post, 'w-full aspect-video object-cover') }}
             {% endif %}
         </div>
 

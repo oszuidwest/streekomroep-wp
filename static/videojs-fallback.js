@@ -6,7 +6,7 @@
 const zwNativeControls = [];
 const zwControlsObserver = new MutationObserver(() => {
     document.querySelectorAll('video-player video[controls], live-video-player video[controls]').forEach((video) => {
-        video.removeAttribute('controls');
+        video.controls = false;
         zwNativeControls.push(video);
     });
 });
@@ -17,7 +17,7 @@ addEventListener('DOMContentLoaded', () => {
     zwControlsObserver.disconnect();
     zwNativeControls.forEach((video) => {
         if (!customElements.get(video.closest('video-player, live-video-player')?.localName)) {
-            video.setAttribute('controls', '');
+            video.controls = true;
         }
     });
 });
