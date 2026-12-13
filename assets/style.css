@@ -161,7 +161,7 @@ live-video-player {
    smaller in players under 22.5rem. */
 .video-duration {
     /* 8px under the play button, as a blurred glass pill. */
-    @apply hidden pointer-events-none absolute left-1/2 top-[calc(50%+37.5px)] z-30 -translate-x-1/2 rounded-full bg-black/50 px-3 py-[5px] text-sm leading-4 font-bold tabular-nums text-white backdrop-blur-md;
+    @apply hidden pointer-events-none absolute left-1/2 top-[calc(50%+37.5px)] z-30 -translate-x-1/2 rounded-full bg-black/55 px-3 py-[5px] text-sm leading-4 font-bold tabular-nums text-white backdrop-blur-md;
 }
 
 @container (width < 22.5rem) {
