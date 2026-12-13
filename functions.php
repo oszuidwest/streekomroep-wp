@@ -980,6 +980,7 @@ function zw_require_videojs(string $preset = 'video', bool $hls = true)
     wp_enqueue_script_module('videojs-nl', $base_url . 'locales/nl.js', [], $version);
     wp_enqueue_script_module('videojs-' . $preset, $base_url . $preset . '.js', [], $version);
     wp_enqueue_script_module('zw-videojs-fallback', get_theme_file_uri('static/videojs-fallback.js'), [], $version);
+    wp_enqueue_script_module('zw-videojs-skin', get_theme_file_uri('static/videojs-skin.js'), [], $version);
 
     if ($hls) {
         wp_enqueue_script_module('videojs-hlsjs-video', $base_url . 'media/hlsjs-video.js', [], $version);
