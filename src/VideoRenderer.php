@@ -4,6 +4,12 @@ namespace Streekomroep;
 
 class VideoRenderer
 {
+    /** Featured images are cropped to 16:9. Use height zero for a source-ratio poster. */
+    public static function posterUrl($source, int $height = 720): ?string
+    {
+        return $source ? zw_imgproxy($source, 1280, $height) : null;
+    }
+
     /**
      * Renders a Video.js player for the video's HLS playlist.
      *
@@ -17,8 +23,7 @@ class VideoRenderer
      */
     public static function renderPlayer(Video $video, ?string $posterUrl = null): string
     {
-        $thumbnail = $video->getThumbnail();
-        $posterUrl = esc_url($posterUrl ?: ($thumbnail ? zw_imgproxy($thumbnail, 1280, 0) : ''));
+        $posterUrl = esc_url($posterUrl ?: (string) self::posterUrl($video->getThumbnail(), 0));
         $player = sprintf(
             '<video slot="media" controls preload="none" playsinline poster="%s" src="%s" style="width: 100%%; height: 100%%;"></video>',
             $posterUrl,

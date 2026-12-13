@@ -78,7 +78,9 @@ class VideoSeo
 
         $description = fn () => $video->getDescription();
 
-        self::replaceSocialImage($video->getThumbnail());
+        if ($url = self::socialImageUrl($video->getThumbnail())) {
+            self::replaceSocialImage($url);
+        }
 
         add_filter('wpseo_title', $title);
         add_filter('wpseo_metadesc', $description);
@@ -115,49 +117,21 @@ class VideoSeo
 
     public static function overrideFragmentSeo(): void
     {
-        if (is_admin() || !is_singular('fragment')) {
-            return;
-        }
-
-        $socialImageUrl = self::replaceSocialImage(get_the_post_thumbnail_url(null, 'full'));
-        if ($socialImageUrl !== null) {
-            add_filter('wpseo_schema_webpage', function ($data) use ($socialImageUrl) {
-                $data['thumbnailUrl'] = $socialImageUrl;
-                return $data;
-            });
+        if (is_singular('fragment') && ($url = self::socialImageUrl(get_the_post_thumbnail_url(null, 'full')))) {
+            self::replaceSocialImage($url);
+            add_filter('wpseo_schema_webpage', fn ($data) => ['thumbnailUrl' => $url] + $data);
         }
     }
 
-    /**
-     * Returns the source image through imgproxy at the social image size, or null when
-     * there is no usable source.
-     */
+    /** The source image at the social image size, or null without a source. */
     private static function socialImageUrl(string|false|null $source): ?string
     {
-        if (!$source) {
-            return null;
-        }
-
-        $src = \zw_normalize_imgproxy_src($source);
-        if ($src === null) {
-            \zw_log_invalid_imgproxy_src($source, 'keeping default social images');
-            return null;
-        }
-
-        return zw_imgproxy($src, self::OG_IMAGE_WIDTH, self::OG_IMAGE_HEIGHT);
+        return $source ? zw_imgproxy($source, self::OG_IMAGE_WIDTH, self::OG_IMAGE_HEIGHT) : null;
     }
 
-    /**
-     * Replaces Yoast's Open Graph, Twitter and schema image with the source image through
-     * imgproxy. Without a usable source Yoast keeps its default. Returns the new URL.
-     */
-    private static function replaceSocialImage(string|false|null $source): ?string
+    /** Replaces Yoast's Open Graph, Twitter and schema image; without a call Yoast keeps its default. */
+    private static function replaceSocialImage(string $url): void
     {
-        $url = self::socialImageUrl($source);
-        if ($url === null) {
-            return null;
-        }
-
         $image = ['url' => $url, 'width' => self::OG_IMAGE_WIDTH, 'height' => self::OG_IMAGE_HEIGHT];
         add_action('wpseo_add_opengraph_images', fn ($images) => $images->add_image($image));
         add_filter('wpseo_twitter_image', fn () => $url);
@@ -167,8 +141,6 @@ class VideoSeo
             $presentation->model->open_graph_image = null;
             return $presentation;
         });
-        add_filter('wpseo_schema_imageobject', fn ($data) => ['url' => $url, 'contentUrl' => $url] + $image + $data);
-
-        return $url;
+        add_filter('wpseo_schema_imageobject', fn ($data) => ['contentUrl' => $url] + $image + $data);
     }
 }

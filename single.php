@@ -11,6 +11,7 @@
 use Carbon\Carbon;
 use Streekomroep\BroadcastDay;
 use Streekomroep\Fragment;
+use Streekomroep\VideoRenderer;
 
 $context = Timber::context();
 
@@ -109,7 +110,7 @@ if ($timber_post->post_type == 'tv') {
             $context['older'] = $olderVideo;
             $context['newer'] = $newerVideo;
             zw_require_videojs();
-            $context['embed'] = \Streekomroep\VideoRenderer::renderPlayer($video);
+            $context['embed'] = VideoRenderer::renderPlayer($video);
             Timber::render('single-tv-video.twig', $context);
             return;
         }
@@ -200,10 +201,7 @@ if ($timber_post->post_gekoppeld_fragment) {
     if ($fragment) {
         $posterUrl = null;
         if ($timber_post->meta('post_fragment_is_featured')) {
-            $thumbnailUrl = get_the_post_thumbnail_url($timber_post->ID, 'full');
-            if ($thumbnailUrl) {
-                $posterUrl = zw_imgproxy($thumbnailUrl, 1280, 720);
-            }
+            $posterUrl = VideoRenderer::posterUrl(get_the_post_thumbnail_url($timber_post->ID, 'full'));
         }
 
         $context['embed'] = $fragment->getEmbed($posterUrl);
