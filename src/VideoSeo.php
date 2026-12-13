@@ -46,7 +46,9 @@ class VideoSeo
         // Plain text for the JSON-LD: fragment content is HTML or block markup.
         $video->description = zw_plain_text(wp_strip_all_tags(get_the_content(null, false, $fragment), true));
         $video->uploadDate = get_the_date('c', $fragment);
-        $video->thumbnailUrl = self::socialImageUrl(get_the_post_thumbnail_url($fragment, 'full'));
+        // No dimensions are declared here, so the original serves when it was not resized.
+        $thumbnail = get_the_post_thumbnail_url($fragment, 'full');
+        $video->thumbnailUrl = self::socialImageUrl($thumbnail) ?? ($thumbnail ?: null);
 
         $url = get_field('fragment_url', $id, false);
         if (is_string($url) && $url !== '') {
@@ -123,10 +125,11 @@ class VideoSeo
         }
     }
 
-    /** The source image at the social image size, or null without a source. */
+    /** The source image at the social image size, or null when it was not resized to that size. */
     private static function socialImageUrl(string|false|null $source): ?string
     {
-        return $source ? zw_imgproxy($source, self::OG_IMAGE_WIDTH, self::OG_IMAGE_HEIGHT) : null;
+        $url = $source ? zw_imgproxy($source, self::OG_IMAGE_WIDTH, self::OG_IMAGE_HEIGHT) : null;
+        return $url && $url !== $source ? $url : null;
     }
 
     /** Replaces Yoast's Open Graph, Twitter and schema image; without a call Yoast keeps its default. */
