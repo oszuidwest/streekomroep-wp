@@ -24,6 +24,11 @@ function get_post_type_archive_link(string $post_type): string
     return 'https://example.test/' . $post_type;
 }
 
+function zw_imgproxy(string $src, $width, $height): string
+{
+    return sprintf('https://imgproxy.test/%dx%d/%s', $width, $height, $src);
+}
+
 // VideoRenderer picks its markup by request context; tests flip $is_feed.
 $is_feed = false;
 function is_feed(): bool
@@ -393,7 +398,7 @@ $check(
     'VideoRenderer (feed)',
     \Streekomroep\VideoRenderer::renderPlayer($bunny_video),
     ['<hlsjs-video', '<video-player'],
-    ['<video slot="media" controls preload="none" playsinline poster="https://cdn.example.test/g/t.jpg" src="https://cdn.example.test/g/play_720p.mp4"']
+    ['<video slot="media" controls preload="none" playsinline poster="https://imgproxy.test/1280x0/https://cdn.example.test/g/t.jpg" src="https://cdn.example.test/g/play_720p.mp4"']
 );
 $is_feed = false;
 

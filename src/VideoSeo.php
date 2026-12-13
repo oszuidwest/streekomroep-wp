@@ -21,6 +21,7 @@ class VideoSeo
         });
 
         add_action('template_redirect', [self::class, 'overrideTvEpisodeSeo']);
+        add_action('template_redirect', [self::class, 'overrideFragmentSeo']);
     }
 
     public static function addFragmentSchema(array $pieces, $context): array
@@ -45,7 +46,9 @@ class VideoSeo
         // Plain text for the JSON-LD: fragment content is HTML or block markup.
         $video->description = zw_plain_text(wp_strip_all_tags(get_the_content(null, false, $fragment), true));
         $video->uploadDate = get_the_date('c', $fragment);
-        $video->thumbnailUrl = get_the_post_thumbnail_url($fragment);
+        // No dimensions are declared here, so the original serves when it was not resized.
+        $thumbnail = get_the_post_thumbnail_url($fragment, 'full');
+        $video->thumbnailUrl = self::socialImageUrl($thumbnail) ?? ($thumbnail ?: null);
 
         $url = get_field('fragment_url', $id, false);
         if (is_string($url) && $url !== '') {
@@ -77,17 +80,8 @@ class VideoSeo
 
         $description = fn () => $video->getDescription();
 
-        // Resolve the social image once; all image-related hooks below must share this
-        // value so the default Yoast image is only replaced when a valid one exists.
-        $socialImageUrl = null;
-        $thumbnail = $video->getThumbnail();
-        if ($thumbnail !== null) {
-            $thumbnailUrl = \zw_normalize_imgproxy_src($thumbnail);
-            if ($thumbnailUrl === null) {
-                \zw_log_invalid_imgproxy_src($thumbnail, 'keeping default social images');
-            } else {
-                $socialImageUrl = zw_imgproxy($thumbnailUrl, self::OG_IMAGE_WIDTH, self::OG_IMAGE_HEIGHT);
-            }
+        if ($url = self::socialImageUrl($video->getThumbnail())) {
+            self::replaceSocialImage($url);
         }
 
         add_filter('wpseo_title', $title);
@@ -97,22 +91,10 @@ class VideoSeo
         add_filter('wpseo_opengraph_title', $title);
         add_filter('wpseo_opengraph_desc', $description);
         add_filter('wpseo_opengraph_type', fn () => 'video.episode');
-        add_action('wpseo_add_opengraph_images', function ($images) use ($socialImageUrl) {
-            if ($socialImageUrl === null) {
-                return;
-            }
-
-            $images->add_image([
-                'url' => $socialImageUrl,
-                'width' => self::OG_IMAGE_WIDTH,
-                'height' => self::OG_IMAGE_HEIGHT,
-            ]);
-        });
         add_filter('wpseo_opengraph_url', $canonical);
 
         add_filter('wpseo_twitter_title', $title);
         add_filter('wpseo_twitter_description', $description);
-        add_filter('wpseo_twitter_image', fn ($image) => $socialImageUrl ?? $image);
 
         $broadcastDateIso = $video->getBroadcastDate()?->format('c');
 
@@ -133,16 +115,35 @@ class VideoSeo
 
             return $presenters;
         });
+    }
 
-        add_filter('wpseo_frontend_presentation', function ($presentation) use ($socialImageUrl) {
-            if ($socialImageUrl === null) {
-                return $presentation;
-            }
+    public static function overrideFragmentSeo(): void
+    {
+        if (is_singular('fragment') && ($url = self::socialImageUrl(get_the_post_thumbnail_url(null, 'full')))) {
+            self::replaceSocialImage($url);
+            add_filter('wpseo_schema_webpage', fn ($data) => ['thumbnailUrl' => $url] + $data);
+        }
+    }
 
+    /** The source image at the social image size, or null when it was not resized to that size. */
+    private static function socialImageUrl(string|false|null $source): ?string
+    {
+        $url = $source ? zw_imgproxy($source, self::OG_IMAGE_WIDTH, self::OG_IMAGE_HEIGHT) : null;
+        return $url && $url !== $source ? $url : null;
+    }
+
+    /** Replaces Yoast's Open Graph, Twitter and schema image; without a call Yoast keeps its default. */
+    private static function replaceSocialImage(string $url): void
+    {
+        $image = ['url' => $url, 'width' => self::OG_IMAGE_WIDTH, 'height' => self::OG_IMAGE_HEIGHT];
+        add_action('wpseo_add_opengraph_images', fn ($images) => $images->add_image($image));
+        add_filter('wpseo_twitter_image', fn () => $url);
+        add_filter('wpseo_frontend_presentation', function ($presentation) {
             $presentation->model->open_graph_image_id = null;
             $presentation->model->open_graph_image_meta = null;
             $presentation->model->open_graph_image = null;
             return $presentation;
         });
+        add_filter('wpseo_schema_imageobject', fn ($data) => ['contentUrl' => $url] + $image + $data);
     }
 }
