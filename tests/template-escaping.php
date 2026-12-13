@@ -341,7 +341,6 @@ $check(
     $twig->render('page-tv-player.twig', ['tv_channels' => [], 'post' => $tv_post($tv_meta)]),
     ['" onerror="'],
     [
-        'poster="https://example.test/poster.jpg',
         '<hlsjs-video autoplay playsinline src="https://example.test/live.m3u8',
         '<video slot="media" controls preload="none" playsinline poster="https://example.test/poster.jpg',
         '" src="https://example.test/live.m3u8',

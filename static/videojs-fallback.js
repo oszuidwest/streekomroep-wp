@@ -3,9 +3,10 @@
 // the skin. This script runs inline in the head: it removes them as the players are
 // parsed, and puts them back once the player modules ran for any player that Video.js
 // did not define (a file failed).
+const zwPlayerSelector = ':is(video-player, live-video-player)';
 const zwNativeControls = [];
 const zwControlsObserver = new MutationObserver(() => {
-    document.querySelectorAll('video-player video[controls], live-video-player video[controls]').forEach((video) => {
+    document.querySelectorAll(`${zwPlayerSelector} video[controls]`).forEach((video) => {
         video.controls = false;
         zwNativeControls.push(video);
     });
@@ -15,9 +16,7 @@ zwControlsObserver.observe(document.documentElement, {childList: true, subtree: 
 // Module scripts run before DOMContentLoaded.
 addEventListener('DOMContentLoaded', () => {
     zwControlsObserver.disconnect();
-    zwNativeControls.forEach((video) => {
-        if (!video.matches(':is(video-player, live-video-player):defined video')) {
-            video.controls = true;
-        }
-    });
+    for (const video of zwNativeControls) {
+        video.controls = !video.matches(`${zwPlayerSelector}:defined video`);
+    }
 });
