@@ -17,6 +17,18 @@
     {% endif %}
 {% endmacro %}
 
+{% macro featured(post, class = 'w-full') %}
+    {{ _self.render(
+        src: post.thumbnail.src,
+        width: 960,
+        height: 540,
+        sizes: '(min-width: 960px) 960px, 100vw',
+        alt: post.thumbnail.alt|default(post.title),
+        class: class,
+        loading: 'eager',
+    ) }}
+{% endmacro %}
+
 {# The media query excludes viewports that need a 0.5x candidate. #}
 {% macro source(src, width, height, sizes, media) %}
     {% set width = width|round %}

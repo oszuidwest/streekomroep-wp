@@ -963,55 +963,30 @@ function zw_enqueue_fm_live_assets()
 add_action('wp_enqueue_scripts', 'zw_enqueue_fm_live_assets', 21);
 
 /**
- * Marks the request for VideoJS.
- *
- * Late calls enqueue immediately because wp_enqueue_scripts already ran.
+ * Enqueues a Video.js player: 'video' (Bunny, with hls.js), 'live-video' or 'audio'.
  */
-function zw_require_videojs()
+function zw_require_videojs(string $player = 'video')
 {
-    $GLOBALS['zw_requires_videojs'] = true;
-
-    if (did_action('wp_enqueue_scripts')) {
-        zw_enqueue_videojs_assets();
+    // `npm run build` bundles assets/videojs into dist/videojs; Video.js's global.css is part of style.css.
+    wp_enqueue_script_module('zw-videojs-' . $player, get_theme_file_uri('dist/videojs/' . $player . '.js'), [], wp_get_theme()->get('Version'));
+    // 'video' contains the audio player. Loading both would let a working audio module
+    // define the player while a failed video module leaves its native controls hidden.
+    if (in_array('zw-videojs-video', wp_script_modules()->get_queue(), true)) {
+        wp_dequeue_script_module('zw-videojs-audio');
     }
-}
-
-function zw_enqueue_videojs_assets()
-{
-    static $videojs_enqueued = false;
-
-    if ($videojs_enqueued) {
-        return;
+    // Inline and classic, so it runs in the head before the players are parsed.
+    if (wp_register_script('zw-videojs-fallback', false)) {
+        wp_add_inline_script('zw-videojs-fallback', file_get_contents(get_theme_file_path('static/videojs-fallback.js')));
     }
-
-    $videojs_enqueued = true;
-    $videojs_version = '8.24.1';
-    $videojs_base_url = 'https://cdnjs.cloudflare.com/ajax/libs/video.js/' . $videojs_version;
-
-    // TODO: Defer the render-blocking Video.js stylesheet.
-    wp_enqueue_style('video.js', $videojs_base_url . '/video-js.min.css', [], $videojs_version);
-    wp_enqueue_script('video.js', $videojs_base_url . '/video.min.js', [], $videojs_version, ['strategy' => 'defer']);
-    wp_enqueue_script('video.js.nl', $videojs_base_url . '/lang/nl.min.js', ['video.js'], $videojs_version, ['strategy' => 'defer']);
-    wp_enqueue_script(
-        'zw-videojs-init',
-        get_theme_file_uri('static/videojs-init.js'),
-        ['video.js', 'video.js.nl'],
-        wp_get_theme()->get('Version'),
-        true
-    );
+    wp_enqueue_script('zw-videojs-fallback');
 }
 
 function zw_maybe_enqueue_videojs()
 {
     $post = get_post();
 
-    if (!empty($GLOBALS['zw_requires_videojs'])) {
-        zw_enqueue_videojs_assets();
-        return;
-    }
-
     if (is_singular() && $post instanceof WP_Post && zw_post_content_contains_videojs_embed($post)) {
-        zw_enqueue_videojs_assets();
+        zw_require_videojs();
     }
 }
 

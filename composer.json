@@ -33,6 +33,7 @@
       "@test:video-collection",
       "@test:imgproxy-format",
       "@test:fm-live",
+      "@test:videojs-fallback",
       "@test:tinymce",
       "@test:dashboard"
     ],
@@ -45,7 +46,8 @@
     "test:post-content-sanitizer": "php tests/post-content-sanitizer.php",
     "test:video-collection": "php tests/video-collection.php",
     "test:imgproxy-format": "php tests/imgproxy-format.php",
-    "test:fm-live": "node --test tests/fm-live-player.mjs"
+    "test:fm-live": "node --test tests/fm-live-player.mjs",
+    "test:videojs-fallback": "node --test tests/videojs-fallback.mjs"
   },
   "repositories": [
     {

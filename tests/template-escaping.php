@@ -24,6 +24,23 @@ function get_post_type_archive_link(string $post_type): string
     return 'https://example.test/' . $post_type;
 }
 
+// VideoRenderer picks its markup by request context; tests flip $is_feed.
+$is_feed = false;
+function is_feed(): bool
+{
+    return $GLOBALS['is_feed'];
+}
+
+function is_admin(): bool
+{
+    return false;
+}
+
+function wp_is_serving_rest_request(): bool
+{
+    return false;
+}
+
 // The tests only need base.twig's content block, and no tile thumbnails.
 $loader = new \Twig\Loader\ChainLoader([
     new \Twig\Loader\ArrayLoader([
@@ -273,17 +290,17 @@ $check_hooks(
 
 // One render covers quotes, entities, a </script> URL, malformed UTF-8 and an empty stream field.
 $tv_poster = 'https://example.test/p.jpg</script><script>alert(4)</script>';
-$tv_page = new class ($tv_poster) {
+$tv_post = fn (array $meta) => new class ($meta) {
     public string $title = "TV &quot;Live&quot; \xC3";
     public string $link = 'https://example.test/tv/';
 
-    public function __construct(private string $poster)
+    public function __construct(private array $meta)
     {
     }
 
-    public function meta(string $key): ?string
+    public function meta(string $key): mixed
     {
-        return $key === 'tv_webplayer_poster' ? $this->poster : null;
+        return $this->meta[$key] ?? null;
     }
 
     public function date(): string
@@ -293,7 +310,7 @@ $tv_page = new class ($tv_poster) {
 };
 
 $tv_scripts = $xpath_for($twig->load('page-tv-player.twig')->renderBlock('head', [
-    'post' => $tv_page,
+    'post' => $tv_post(['tv_webplayer_poster' => $tv_poster]),
     'tv_today' => [['name' => 'Het "Nieuws"'], ['name' => 'Sport &amp; Zo']],
 ]))->query('//script');
 $tv_data = json_decode((string) $tv_scripts->item(0)?->textContent, true);
@@ -313,6 +330,72 @@ if (
 ) {
     $failures[] = 'page-tv-player.twig (JSON-LD): ' . $tv_scripts->length . ' script element(s), data ' . json_encode($tv_data);
 }
+
+// Player URLs come from page and fragment settings; both attribute and protocol payloads must be neutralised.
+$tv_meta = [
+    'tv_webplayer_poster' => 'https://example.test/poster.jpg' . $attribute_payload,
+    'tv_webplayer_hls_stream' => 'https://example.test/live.m3u8' . $attribute_payload,
+];
+$check(
+    'page-tv-player.twig',
+    $twig->render('page-tv-player.twig', ['tv_channels' => [], 'post' => $tv_post($tv_meta)]),
+    ['" onerror="'],
+    [
+        '<hlsjs-video autoplay playsinline src="https://example.test/live.m3u8',
+        '<video slot="media" controls preload="none" playsinline poster="https://example.test/poster.jpg',
+        '" src="https://example.test/live.m3u8',
+    ]
+);
+
+// Without a usable stream URL the player gets no source at all, not an empty one.
+foreach (['no stream' => null, 'unsafe stream' => $protocol_payload] as $label => $stream) {
+    $check(
+        sprintf('page-tv-player.twig (%s)', $label),
+        $twig->render('page-tv-player.twig', ['tv_channels' => [], 'post' => $tv_post(['tv_webplayer_hls_stream' => $stream])]),
+        ['javascript:', ' src="'],
+        ['<hlsjs-video autoplay playsinline>', '<video slot="media" controls']
+    );
+}
+
+$check(
+    'partial/player-audio-fragment.twig',
+    $twig->render('partial/player-audio-fragment.twig', [
+        'src' => $protocol_payload,
+        'poster_url' => 'https://example.test/poster.jpg' . $attribute_payload,
+    ]),
+    ['javascript:', '" onerror="'],
+    ['poster="https://example.test/poster.jpg', '<video src=""', ' controls autoplay']
+);
+
+$bunny_video = new \Streekomroep\Video(
+    new \Streekomroep\BunnyCredentials(1, 'https://cdn.example.test', 'key'),
+    (object) [
+        'guid' => 'g',
+        'width' => 16,
+        'height' => 9,
+        'thumbnailFileName' => 't.jpg',
+        'availableResolutions' => '360p,720p,1080p',
+    ]
+);
+$check(
+    'VideoRenderer',
+    \Streekomroep\VideoRenderer::renderPlayer($bunny_video, 'https://example.test/poster.jpg' . $attribute_payload),
+    ['" onerror="'],
+    [
+        'poster="https://example.test/poster.jpg',
+        '<hlsjs-video src="https://cdn.example.test/g/playlist.m3u8" playsinline><video slot="media" controls',
+        'src="https://cdn.example.test/g/play_720p.mp4"',
+    ]
+);
+
+$is_feed = true;
+$check(
+    'VideoRenderer (feed)',
+    \Streekomroep\VideoRenderer::renderPlayer($bunny_video),
+    ['<hlsjs-video', '<video-player'],
+    ['<video slot="media" controls preload="none" playsinline poster="https://cdn.example.test/g/t.jpg" src="https://cdn.example.test/g/play_720p.mp4"']
+);
+$is_feed = false;
 
 // The datetime attribute comes from the post timestamp, not from the localized display date.
 $dated_post = new class {
