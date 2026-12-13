@@ -114,7 +114,7 @@ foreach ($blocks as &$block) {
             }
             $overrideTitle = trim((string) ($block['tekst_boven_dossier'] ?? ''));
             $block['dossier_titel'] = $overrideTitle !== '' ? $overrideTitle : $dossierTerm->name;
-            $block['term'] = Timber::get_term($block['selecteer_dossier'], 'dossier');
+            $block['term'] = Timber::get_term($dossierTerm);
             $block['posts'] = Timber::get_posts(
                 [
                     'posts_per_page' => $block['aantal_artikelen'],
