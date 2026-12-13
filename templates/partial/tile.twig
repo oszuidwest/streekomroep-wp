@@ -4,13 +4,14 @@
     {% block content %}
         <h2 class="h2 text-black dark:text-white"><a href="{{ post.link }}">{{ post.title }}</a></h2>
         <p class='text-black dark:text-gray-200'>{{ post.excerpt }}</p>
-        {% if post.thumbnail %}
+        {% set thumbnail = post.thumbnail %}
+        {% if thumbnail %}
             {{ responsive.render(
-                src: post.thumbnail.src,
+                src: thumbnail.src,
                 width: 400,
                 height: 225,
                 sizes: '(min-width: 1024px) 299px, (min-width: 640px) calc((100vw - 3rem) / 2), calc(100vw - 2rem)',
-                alt: post.thumbnail.alt|default(post.title),
+                alt: thumbnail.alt|default(post.title),
                 class: 'w-full rounded-sm',
             ) }}
         {% endif %}
