@@ -17,7 +17,8 @@ class VideoRenderer
      */
     public static function renderPlayer(Video $video, ?string $posterUrl = null): string
     {
-        $posterUrl = esc_url($posterUrl ?: (string) $video->getThumbnail());
+        $thumbnail = $video->getThumbnail();
+        $posterUrl = esc_url($posterUrl ?: ($thumbnail ? zw_imgproxy($thumbnail, 1280, 0) : ''));
         $player = sprintf(
             '<video slot="media" controls preload="none" playsinline poster="%s" src="%s" style="width: 100%%; height: 100%%;"></video>',
             $posterUrl,
