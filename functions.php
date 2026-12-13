@@ -969,6 +969,11 @@ function zw_require_videojs(string $player = 'video')
 {
     // `npm run build` bundles assets/videojs into dist/videojs; Video.js's global.css is part of style.css.
     wp_enqueue_script_module('zw-videojs-' . $player, get_theme_file_uri('dist/videojs/' . $player . '.js'), [], wp_get_theme()->get('Version'));
+    // 'video' contains the audio player. Loading both would let a working audio module
+    // define the player while a failed video module leaves its native controls hidden.
+    if (in_array('zw-videojs-video', wp_script_modules()->get_queue(), true)) {
+        wp_dequeue_script_module('zw-videojs-audio');
+    }
     // Inline and classic, so it runs in the head before the players are parsed.
     if (wp_register_script('zw-videojs-fallback', false)) {
         wp_add_inline_script('zw-videojs-fallback', file_get_contents(get_theme_file_path('static/videojs-fallback.js')));
