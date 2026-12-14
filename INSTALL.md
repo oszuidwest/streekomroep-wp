@@ -4,7 +4,7 @@ For local development, the project structure and the REST API, see [README.md](R
 
 ## Requirements
 
-- WordPress 7.1+
+- WordPress 7.2+
 - PHP 8.4+ with the DOM, Fileinfo and XMLReader extensions
 - [Secure Custom Fields](https://wordpress.org/plugins/secure-custom-fields/) 6.9+ or [Advanced Custom Fields Pro](https://www.advancedcustomfields.com/pro/) 6.8+
 - [Yoast SEO](https://wordpress.org/plugins/wordpress-seo/) 27.7+, with or without [Premium](https://yoast.com/wordpress/plugins/seo/)

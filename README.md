@@ -6,7 +6,7 @@ For installation, updates and site setup, see [INSTALL.md](INSTALL.md).
 
 ## Development
 
-The Docker environment has WordPress 7.1 on PHP 8.5, MariaDB, phpMyAdmin, WP-CLI and the plugins the theme needs.
+The Docker environment has WordPress 7.2 on PHP 8.5, MariaDB, phpMyAdmin, WP-CLI and the plugins the theme needs.
 
 ```bash
 docker compose up -d
