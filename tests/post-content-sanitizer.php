@@ -13,11 +13,13 @@ define('WPINC', 'wp-includes');
 foreach (
     [
         'compat-utf8.php', 'utf8.php', 'html-api/html5-named-character-references.php', 'compat.php', 'load.php', 'plugin.php',
-        'formatting.php', 'functions.php', 'kses.php', 'blocks.php',
+        'formatting.php', 'functions.php', 'kses.php', 'blocks.php', 'class-wp-block-processor.php',
     ] as $file
 ) {
     require_once $core . '/' . $file;
 }
+// WordPress 7.2 runs wp_kses() on the HTML API (default-filters.php), so test that path.
+add_filter('wp_kses_force_legacy_parser', '__return_false');
 // kses escapes attribute values, which reads the charset option.
 add_filter('pre_option_blog_charset', fn () => 'UTF-8');
 require __DIR__ . '/../lib/input_sanitizer.php';
@@ -39,12 +41,12 @@ $postData = fn (string $content, string $type = 'post', int $parent = 0): array 
 $sanitize = fn (string $content, string $type = 'post', int $parent = 0): array => zw_sanitize_post_content($postData($content, $type, $parent), []);
 
 $classic = implode("\n\n", [
-    '<p class="x">Intro <strong>vet</strong> <s>weg</s></p>',
+    '<p class="x">Intro <strong>vet</strong> <s>weg</s></p><!--more-->',
     '<div class="collapsible"><h3 class="collapsible-title">T</h3><details class="collapsible-item"><summary>K</summary>A</details></div>',
     '<p>Slot \\ "x"</p><iframe src="https://e.nl/v" style="border: none;" onload="x()"></iframe>',
 ]);
 $classicExpected = implode("\n\n", [
-    'Intro <strong>vet</strong> weg',
+    'Intro <strong>vet</strong> weg<!--more-->',
     '<h3>T</h3>KA',
     'Slot \\ "x"<iframe src="https://e.nl/v" style="border: none"></iframe>',
 ]);
