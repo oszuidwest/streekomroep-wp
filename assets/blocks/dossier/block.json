@@ -1,0 +1,37 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "streekomroep/dossier",
+	"title": "Dossier",
+	"category": "theme",
+	"icon": "layout",
+	"description": "De nieuwste artikelen uit één dossier.",
+	"attributes": {
+		"heading": {
+			"type": "string",
+			"default": ""
+		},
+		"dossier": {
+			"type": "number",
+			"default": 0
+		},
+		"count": {
+			"type": "number",
+			"default": 4
+		},
+		"offset": {
+			"type": "number",
+			"default": 0
+		}
+	},
+	"supports": {
+		"html": false,
+		"className": false,
+		"customClassName": false,
+		"reusable": false
+	},
+	"textdomain": "streekomroep",
+	"editorScript": "file:./index.js",
+	"editorStyle": "file:./index.css",
+	"render": "file:./render.php"
+}

@@ -16,6 +16,8 @@ class Site extends \Timber\Site
         add_action('after_setup_theme', [$this, 'theme_supports']);
         add_filter('timber/context', [$this, 'add_to_context']);
         add_filter('timber/twig', [$this, 'add_to_twig']);
+        // One Twig environment per request instead of one per render; each front page block renders on its own.
+        add_filter('timber/twig/environment/shared', '__return_true');
         add_action('init', [$this, 'register_menus']);
         add_action('init', [$this, 'register_post_types']);
         add_action('init', [$this, 'register_taxonomies']);

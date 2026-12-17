@@ -1,0 +1,245 @@
+/*
+ * Lo-fi sketches of the Desking blocks in the editor. Breakpoints and image
+ * ratios follow templates/blocks/*.twig: sm 640px, md 768px, lg 1024px. The
+ * editor canvas is an iframe, so its device preview hits the same media queries.
+ */
+
+.zw-sketch {
+	max-width: 960px;
+	margin: 8px auto;
+	padding: 12px;
+	border: 1px solid #e5e7eb;
+	border-radius: 4px;
+	background: #fff;
+	color: #111827;
+	font: 13px/1.4 system-ui, sans-serif;
+}
+
+.zw-sketch__label {
+	margin-bottom: 8px;
+}
+
+.zw-sketch__summary {
+	margin-left: 8px;
+	color: #6b7280;
+}
+
+.zw-sketch__box,
+.zw-sketch__line {
+	display: block;
+	border-radius: 2px;
+	background: #d1d5db;
+}
+
+.zw-sketch__line {
+	height: 8px;
+	margin-top: 6px;
+}
+
+.zw-sketch__line--short {
+	width: 60%;
+}
+
+.zw-sketch__band {
+	padding: 12px;
+	border-radius: 2px;
+	background: #1f2937;
+}
+
+.zw-sketch__band .zw-sketch__box,
+.zw-sketch__band .zw-sketch__line {
+	background: #4b5563;
+}
+
+.zw-sketch__grid {
+	display: grid;
+	gap: 16px;
+}
+
+.zw-sketch__row {
+	display: flex;
+	gap: 8px;
+	overflow: hidden;
+}
+
+/* Top stories: lead over two on mobile, three in a row from sm. */
+.zw-sketch__top {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 2px;
+}
+
+.zw-sketch__top > * {
+	aspect-ratio: 4 / 5;
+}
+
+.zw-sketch__top > :first-child {
+	grid-column: span 2;
+	aspect-ratio: 16 / 10;
+}
+
+/* Nu op FM/TV. */
+.zw-sketch__fm,
+.zw-sketch__tv {
+	height: 56px;
+}
+
+.zw-sketch__fm {
+	background: #f9a8d4;
+}
+
+.zw-sketch__tv {
+	background: #93c5fd;
+}
+
+/* Article tile: image left on mobile, image on top from sm. */
+.zw-sketch__tile {
+	display: flex;
+	gap: 8px;
+}
+
+.zw-sketch__tile > .zw-sketch__box {
+	flex: none;
+	width: 33%;
+	aspect-ratio: 4 / 3;
+}
+
+.zw-sketch__tile > div {
+	flex: auto;
+}
+
+/* TV gemist item: side by side on mobile, stacked at sm, side by side again from md. */
+.zw-sketch__video {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+	align-items: center;
+}
+
+.zw-sketch__video > .zw-sketch__box {
+	aspect-ratio: 330 / 168;
+}
+
+.zw-sketch__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 16px;
+}
+
+.zw-sketch__chips > * {
+	width: 72px;
+	height: 20px;
+}
+
+/* Dossiers: three tall tiles on mobile, four from sm; the rest scrolls. */
+.zw-sketch__dossiers > * {
+	flex: none;
+	width: calc((100% - 16px) / 3);
+	aspect-ratio: 9 / 16;
+}
+
+/* Fragments: lead stacked on mobile, side by side from sm; then a scroll row on mobile, four in a grid from sm. */
+.zw-sketch__fragment > .zw-sketch__box {
+	aspect-ratio: 16 / 9;
+}
+
+.zw-sketch__fragments-row {
+	margin-top: 16px;
+}
+
+.zw-sketch__fragments-row > * {
+	flex: none;
+	width: clamp(160px, calc((100% - 8px) / 2), 220px);
+}
+
+.zw-sketch__fragments-grid {
+	display: none;
+	grid-template-columns: repeat(4, 1fr);
+	margin-top: 16px;
+}
+
+/* Dossier: wide image on top on mobile, tall image left from lg. */
+.zw-sketch__dossier {
+	display: grid;
+	gap: 12px;
+}
+
+.zw-sketch__dossier-wide {
+	aspect-ratio: 21 / 9;
+}
+
+.zw-sketch__dossier-tall {
+	display: none;
+}
+
+@media (min-width: 640px) {
+	.zw-sketch__top {
+		grid-template-columns: 1.8fr 1fr 1fr;
+	}
+
+	.zw-sketch__top > :first-child {
+		grid-column: auto;
+		aspect-ratio: 6 / 5;
+	}
+
+	.zw-sketch__top > :not(:first-child) {
+		aspect-ratio: auto;
+	}
+
+	.zw-sketch__fm-tv,
+	.zw-sketch__articles,
+	.zw-sketch__videos,
+	.zw-sketch__fragment {
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.zw-sketch__tile {
+		flex-direction: column;
+	}
+
+	.zw-sketch__tile > .zw-sketch__box {
+		width: auto;
+	}
+
+	.zw-sketch__video {
+		display: block;
+	}
+
+	.zw-sketch__dossiers > * {
+		width: calc((100% - 24px) / 4);
+	}
+
+	.zw-sketch__fragments-row {
+		display: none;
+	}
+
+	.zw-sketch__fragments-grid {
+		display: grid;
+	}
+}
+
+@media (min-width: 768px) {
+	.zw-sketch__video {
+		display: grid;
+	}
+}
+
+@media (min-width: 1024px) {
+	.zw-sketch__articles {
+		grid-template-columns: repeat(3, 1fr);
+	}
+
+	.zw-sketch__dossier {
+		grid-template-columns: 1fr 2fr;
+	}
+
+	.zw-sketch__dossier-wide {
+		display: none;
+	}
+
+	.zw-sketch__dossier-tall {
+		display: block;
+		min-height: 160px;
+	}
+}

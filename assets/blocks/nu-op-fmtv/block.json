@@ -1,0 +1,19 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "streekomroep/nu-op-fmtv",
+	"title": "Nu op FM/TV",
+	"category": "theme",
+	"icon": "layout",
+	"description": "Wat er nu op Zuidwest FM en vandaag op Zuidwest TV is.",
+	"supports": {
+		"html": false,
+		"className": false,
+		"customClassName": false,
+		"reusable": false
+	},
+	"textdomain": "streekomroep",
+	"editorScript": "file:./index.js",
+	"editorStyle": "file:./index.css",
+	"render": "file:./render.php"
+}

@@ -1,0 +1,19 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "streekomroep/dossiers-carrousel",
+	"title": "Dossiers carrousel",
+	"category": "theme",
+	"icon": "layout",
+	"description": "Alle dossiers met minstens twee artikelen, het meest recente eerst.",
+	"supports": {
+		"html": false,
+		"className": false,
+		"customClassName": false,
+		"reusable": false
+	},
+	"textdomain": "streekomroep",
+	"editorScript": "file:./index.js",
+	"editorStyle": "file:./index.css",
+	"render": "file:./render.php"
+}

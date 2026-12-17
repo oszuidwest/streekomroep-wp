@@ -1,0 +1,19 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "streekomroep/top-stories",
+	"title": "Top stories",
+	"category": "theme",
+	"icon": "layout",
+	"description": "De drie artikelen met de ranking Top story.",
+	"supports": {
+		"html": false,
+		"className": false,
+		"customClassName": false,
+		"reusable": false
+	},
+	"textdomain": "streekomroep",
+	"editorScript": "file:./index.js",
+	"editorStyle": "file:./index.css",
+	"render": "file:./render.php"
+}
