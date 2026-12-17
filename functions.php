@@ -5,6 +5,7 @@ use Timber\Timber;
 
 const ZW_TV_META_VIDEOS = 'bunny_data';
 const ZW_BUNNY_LIBRARY_TV = -1;
+const ZW_BUNNY_LIBRARY_FRAGMENTS = -2;
 
 // Composer's platform check would fatal every request, wp-admin included, so bail out first.
 // Keep this file parseable on PHP < 8.4 for this guard to run.
@@ -292,6 +293,8 @@ function zw_rest_api_init()
         'sources',
         [
             'get_callback' => fn ($post_arr) => Timber::get_post($post_arr['id'])->getSources(),
+            // The editor never shows sources, so its requests skip the Bunny API call.
+            'schema' => ['context' => ['view', 'embed']],
         ]
     );
 

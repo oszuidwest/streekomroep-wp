@@ -9,6 +9,8 @@ class Fragment extends Post
     public const string TYPE_VIDEO = 'Video';
     public const string TYPE_AUDIO = 'Audio';
 
+    private Video|false|null $video = null;
+
     /**
      * Renders the player and enqueues Video.js for it, so call it before wp_head.
      */
@@ -21,10 +23,10 @@ class Fragment extends Post
 
         $type = $this->getType();
         if ($type === self::TYPE_VIDEO) {
-            $embed = VideoRenderer::renderFromUrl($url, $posterUrl);
-            if ($embed) {
+            $video = $this->getVideo();
+            if ($video) {
                 zw_require_videojs();
-                return $embed;
+                return VideoRenderer::renderPlayer($video, $posterUrl);
             }
         } elseif ($type === self::TYPE_AUDIO) {
             zw_require_videojs('audio');
@@ -62,10 +64,10 @@ class Fragment extends Post
         return (string) $this->raw_meta('fragment_url');
     }
 
-    /** Returns the Bunny video of a video fragment once it plays, at the cost of a Bunny API call. */
+    /** Returns the Bunny video of a video fragment once it plays. The first call asks the Bunny API. */
     public function getVideo(): ?Video
     {
-        $video = $this->getType() === self::TYPE_VIDEO ? VideoRenderer::resolveVideo($this->getUrl()) : null;
-        return $video?->isAvailable() ? $video : null;
+        $this->video ??= ($this->getType() === self::TYPE_VIDEO ? VideoRenderer::resolveVideo($this->getUrl()) : null) ?? false;
+        return $this->video && $this->video->isAvailable() ? $this->video : null;
     }
 }

@@ -50,13 +50,7 @@ class VideoSeo
         $thumbnail = get_the_post_thumbnail_url($fragment, 'full');
         $video->thumbnailUrl = self::socialImageUrl($thumbnail) ?? ($thumbnail ?: null);
 
-        $url = get_post_meta($id, 'fragment_url', true);
-        if ($url) {
-            $bunnyVideo = VideoRenderer::resolveVideo($url);
-            if ($bunnyVideo) {
-                $video->contentUrl = $bunnyVideo->getMP4Url();
-            }
-        }
+        $video->contentUrl = \Timber\Timber::get_post($id)?->getVideo()?->getMP4Url();
 
         return $video;
     }

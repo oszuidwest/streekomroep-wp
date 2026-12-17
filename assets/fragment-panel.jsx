@@ -94,7 +94,7 @@ function FragmentPanel() {
         lockPostSaving(LOCK);
         try {
             const ticket = await apiFetch({
-                path: `/streekomroep/v1/fragments/${postId}/upload`,
+                path: `/streekomroep/v1/fragments/${postId}/video`,
                 method: 'POST',
                 data: { title: title.trim() || file.name },
             });
@@ -127,7 +127,12 @@ function FragmentPanel() {
                     disabled={uploading}
                     onChange={(value) => setMeta('fragment_url', value)}
                 />
-                {type === 'Video' && canUpload && (!uploading ? (
+                {type === 'Video' && canUpload && (uploading ? (
+                    <p>
+                        <progress max="100" value={progress} style={{ width: '100%' }} />
+                        {progress}% geüpload. Houd dit venster open tot de upload klaar is.
+                    </p>
+                ) : (
                     <FormFileUpload
                         __next40pxDefaultSize
                         variant="secondary"
@@ -136,11 +141,6 @@ function FragmentPanel() {
                     >
                         {url ? 'Andere video uploaden' : 'Video uploaden'}
                     </FormFileUpload>
-                ) : (
-                    <p>
-                        <progress max="100" value={progress} style={{ width: '100%' }} />
-                        {progress}% geüpload. Houd dit venster open tot de upload klaar is.
-                    </p>
                 ))}
                 {STATES[state] && <Notice status={state === 'processing' ? 'info' : 'warning'} isDismissible={false}>{STATES[state]}</Notice>}
                 {error && <Notice status="error" isDismissible={false}>{error}</Notice>}

@@ -29,40 +29,29 @@ add_action('rest_api_init', function () {
     $can_edit = fn (WP_REST_Request $request) => get_post_type((int) $request['id']) === 'fragment'
         && current_user_can('edit_post', (int) $request['id']);
 
-    register_rest_route('streekomroep/v1', '/fragments/(?P<id>\d+)/upload', [
-        'methods' => 'POST',
-        'permission_callback' => fn (WP_REST_Request $request) => $can_edit($request) && current_user_can('upload_files'),
-        'args' => ['title' => ['type' => 'string', 'required' => true, 'minLength' => 1]],
-        'callback' => 'zw_fragment_start_upload',
-    ]);
-
     register_rest_route('streekomroep/v1', '/fragments/(?P<id>\d+)/video', [
-        'methods' => 'GET',
-        'permission_callback' => $can_edit,
-        'args' => ['url' => ['type' => 'string', 'required' => true]],
-        'callback' => 'zw_fragment_video_state',
+        [
+            'methods' => 'GET',
+            'permission_callback' => $can_edit,
+            'args' => ['url' => ['type' => 'string', 'required' => true]],
+            'callback' => 'zw_fragment_video_state',
+        ],
+        [
+            'methods' => 'POST',
+            'permission_callback' => fn (WP_REST_Request $request) => $can_edit($request) && current_user_can('upload_files'),
+            'args' => ['title' => ['type' => 'string', 'required' => true, 'minLength' => 1]],
+            'callback' => 'zw_fragment_start_upload',
+        ],
     ]);
 });
 
-/** Creates the video in the fragments library and signs its upload for a day. */
+/** Creates the video in the fragments library and returns its signed upload. */
 function zw_fragment_start_upload(WP_REST_Request $request): array|WP_Error
 {
-    $credentials = BunnyClient::getCredentials((int) get_field('bunny_cdn_library_id_fragmenten', 'option'));
+    $credentials = BunnyClient::getCredentials(ZW_BUNNY_LIBRARY_FRAGMENTS);
     $title = sanitize_text_field($request['title']) ?: 'Fragment';
-    $videoId = $credentials?->apiKey ? (new BunnyClient($credentials))->createVideo($title) : null;
-    if (!$videoId) {
-        return new WP_Error('zw_bunny_create', 'Bunny kon de video niet aanmaken. Controleer de Bunny-instellingen voor fragmenten.', ['status' => 502]);
-    }
-
-    $expire = time() + DAY_IN_SECONDS;
-    return [
-        'libraryId' => $credentials->libraryId,
-        'videoId' => $videoId,
-        'title' => $title,
-        'expire' => $expire,
-        'signature' => hash('sha256', $credentials->libraryId . $credentials->apiKey . $expire . $videoId),
-        'url' => 'https://player.mediadelivery.net/play/' . $credentials->libraryId . '/' . $videoId,
-    ];
+    $upload = $credentials?->apiKey ? (new BunnyClient($credentials))->createUpload($title) : null;
+    return $upload ?? new WP_Error('zw_bunny_create', 'Bunny kon de video niet aanmaken. Controleer de Bunny-instellingen voor fragmenten.', ['status' => 502]);
 }
 
 /** Tells the panel whether Bunny can play the video behind a link yet. */

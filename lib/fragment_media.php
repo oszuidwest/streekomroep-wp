@@ -20,7 +20,7 @@ function zw_fragment_sync_media(int $post_id): void
     $source_url = $fragment->getUrl();
     try {
         $video = $fragment->getVideo();
-        $sources = $fragment->getType() === Fragment::TYPE_AUDIO ? $fragment->getSources() : ($video?->getSources() ?? []);
+        $sources = $fragment->getSources();
     } catch (Throwable $error) {
         error_log('Failed to resolve media for fragment ' . $fragment->ID . ': ' . $error->getMessage());
         $video = null;
@@ -48,9 +48,8 @@ function zw_fragment_sync_media(int $post_id): void
     if ($video) {
         // A new duration means a video that just became playable, and pages cached while
         // Bunny encoded show no player yet. A string, so an unchanged value returns false.
-        $new = update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration());
         zw_fragment_sideload_thumbnail($fragment->ID, $video->getThumbnail());
-        if ($new) {
+        if (update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration())) {
             do_action('zw_cacheman_purge_post', $fragment->ID);
         }
     }
@@ -68,18 +67,7 @@ function zw_fragment_sideload_thumbnail(int $post_id, ?string $poster): void
     require_once ABSPATH . 'wp-admin/includes/media.php';
     require_once ABSPATH . 'wp-admin/includes/image.php';
 
-    $tempPath = download_url($poster);
-    if ($tempPath instanceof WP_Error) {
-        error_log('Error downloading file: ' . $tempPath->get_error_message());
-        return;
-    }
-
-    $parent = get_post($post_id);
-    $thumbnail_id = media_handle_sideload(['name' => basename($poster), 'tmp_name' => $tempPath], $post_id, null, [
-        'post_date' => $parent->post_date,
-        'post_date_gmt' => $parent->post_date_gmt,
-        'meta_input' => ['bunny_poster_url' => $poster],
-    ]);
+    $thumbnail_id = media_sideload_image($poster, $post_id, null, 'id');
     if ($thumbnail_id instanceof WP_Error) {
         error_log('Error uploading file: ' . $thumbnail_id->get_error_message());
         return;

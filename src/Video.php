@@ -8,6 +8,8 @@ use Exception;
 class Video
 {
     public const int STATUS_FINISHED = 4;
+    public const int STATUS_ERROR = 5;
+    public const int STATUS_UPLOAD_FAILED = 6;
     private ?DateTimeImmutable $broadcastDate = null;
 
     /**
@@ -60,10 +62,9 @@ class Video
         return $this->data->status === self::STATUS_FINISHED;
     }
 
-    /** Bunny marks a video it could not encode, or whose upload broke off, with 5 or 6. */
     public function hasFailed(): bool
     {
-        return in_array($this->data->status, [5, 6], true);
+        return in_array($this->data->status, [self::STATUS_ERROR, self::STATUS_UPLOAD_FAILED], true);
     }
 
     public function getBroadcastDate()

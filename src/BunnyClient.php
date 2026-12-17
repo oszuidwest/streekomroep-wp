@@ -27,7 +27,7 @@ class BunnyClient
         $fields = null;
         if ($libraryId === ZW_BUNNY_LIBRARY_TV || $libraryId == get_field(self::LIBRARY_FIELDS['tv'][0], 'option')) {
             $fields = self::LIBRARY_FIELDS['tv'];
-        } elseif ($libraryId == get_field(self::LIBRARY_FIELDS['fragmenten'][0], 'option')) {
+        } elseif ($libraryId === ZW_BUNNY_LIBRARY_FRAGMENTS || $libraryId == get_field(self::LIBRARY_FIELDS['fragmenten'][0], 'option')) {
             $fields = self::LIBRARY_FIELDS['fragmenten'];
         }
 
@@ -56,7 +56,7 @@ class BunnyClient
 
     public function fetchVideo(BunnyVideoId $id): ?object
     {
-        $response = $this->apiGet('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId);
+        $response = $this->request('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId);
         if ($response instanceof WP_Error) {
             return null;
         }
@@ -75,25 +75,28 @@ class BunnyClient
         return is_object($video) ? $video : null;
     }
 
-    /** Creates an empty video for an upload and returns its ID, or null when Bunny refuses. */
-    public function createVideo(string $title): ?string
+    /**
+     * Creates an empty video and signs its upload to Bunny's TUS endpoint for a day, so the
+     * browser can send the file without the API key. Returns null when Bunny refuses.
+     */
+    public function createUpload(string $title): ?array
     {
-        $response = wp_remote_post('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos', [
-            'timeout' => 30,
-            'headers' => [
-                'AccessKey' => $this->credentials->apiKey,
-                'accept' => 'application/json',
-                'content-type' => 'application/json',
-            ],
-            'body' => wp_json_encode(['title' => $title]),
-        ]);
-        if (wp_remote_retrieve_response_code($response) !== 200) {
+        $response = $this->request('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos', ['title' => $title]);
+        $videoId = json_decode(wp_remote_retrieve_body($response))->guid ?? null;
+        if (wp_remote_retrieve_response_code($response) !== 200 || !is_string($videoId)) {
             error_log('Bunny refused to create a video: ' . (is_wp_error($response) ? $response->get_error_message() : wp_remote_retrieve_body($response)));
             return null;
         }
 
-        $video = json_decode(wp_remote_retrieve_body($response));
-        return is_string($video->guid ?? null) ? $video->guid : null;
+        $expire = time() + DAY_IN_SECONDS;
+        return [
+            'libraryId' => $this->credentials->libraryId,
+            'videoId' => $videoId,
+            'title' => $title,
+            'expire' => $expire,
+            'signature' => hash('sha256', $this->credentials->libraryId . $this->credentials->apiKey . $expire . $videoId),
+            'url' => 'https://player.mediadelivery.net/play/' . $this->credentials->libraryId . '/' . $videoId,
+        ];
     }
 
     public function fetchCollection(string $collectionId): array
@@ -108,7 +111,7 @@ class BunnyClient
         $data = [];
         while (true) {
             $query['page'] = $page;
-            $response = $this->apiGet($url . '?' . build_query($query));
+            $response = $this->request($url . '?' . build_query($query));
             if ($response instanceof WP_Error) {
                 throw new Exception($response->get_error_message());
             }
@@ -139,16 +142,21 @@ class BunnyClient
     }
 
     /**
+     * Sends a GET, or a POST when there is a JSON body.
+     *
      * @return array|WP_Error
      */
-    private function apiGet(string $url)
+    private function request(string $url, ?array $json = null)
     {
-        return wp_remote_get($url, [
+        return wp_remote_request($url, [
+            'method' => $json === null ? 'GET' : 'POST',
             'timeout' => 30,
             'headers' => [
                 'AccessKey' => $this->credentials->apiKey,
                 'accept' => 'application/json',
-            ]
+                'content-type' => 'application/json',
+            ],
+            'body' => $json === null ? null : wp_json_encode($json),
         ]);
     }
 }

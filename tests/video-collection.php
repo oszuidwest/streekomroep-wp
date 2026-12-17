@@ -8,6 +8,7 @@ require __DIR__ . '/../vendor/autoload.php';
 
 const ZW_TV_META_VIDEOS = 'bunny_data';
 const ZW_BUNNY_LIBRARY_TV = -1;
+const ZW_BUNNY_LIBRARY_FRAGMENTS = -2;
 
 $settings = ['bunny_cdn_library_id' => 1, 'bunny_cdn_hostname' => 'https://cdn', 'bunny_cdn_api_key' => 'key'];
 $post_meta = [];
