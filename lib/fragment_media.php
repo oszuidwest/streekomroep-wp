@@ -44,13 +44,15 @@ function zw_fragment_sync_media(int $post_id): void
     }
 
     // Pages cached while Bunny encoded show no player yet. A video that became playable
-    // stores a new media file (its URL holds the video ID) or duration, so purge on either.
+    // stores a new duration or media file (its URL holds the video ID), so purge on either.
     // The duration is a string, so an unchanged value returns false.
-    $changed = $enclosure ? update_post_meta($fragment->ID, 'enclosure', $enclosure) : delete_post_meta($fragment->ID, 'enclosure');
+    $changed = $video && update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration());
     if ($video) {
         zw_fragment_sideload_thumbnail($fragment->ID, $video->getThumbnail());
-        $changed = update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration()) || $changed;
     }
+
+    // The enclosure goes last: the ten-minute retry skips fragments that have one.
+    $changed = ($enclosure ? update_post_meta($fragment->ID, 'enclosure', $enclosure) : delete_post_meta($fragment->ID, 'enclosure')) || $changed;
 
     // ZW Cacheman is optional; without it, skip the lookup of linked articles.
     if ($changed && has_action('zw_cacheman_purge_post')) {
