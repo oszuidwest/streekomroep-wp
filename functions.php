@@ -659,29 +659,20 @@ function zw_project_cron()
 
     $client = new \Streekomroep\BunnyClient($credentials);
 
-    $changed = [];
     foreach ($shows as $show) {
         $collectionId = $show->meta('tv_show_gemist_locatie');
         try {
-            $videos = empty($collectionId) ? [] : \Streekomroep\VideoCollection::preprocess($client->fetchCollection($collectionId));
+            $videos = empty($collectionId) ? [] : array_map(\Streekomroep\VideoCollection::prepareForStorage(...), $client->fetchCollection($collectionId));
         } catch (Exception $e) {
             error_log($e);
             continue;
         }
 
+        // Only a change resets the catch-up data and purges the show. ZW Cacheman is optional.
         if (update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false) {
-            $changed[] = $show->ID;
+            \Streekomroep\TvGemistCache::invalidate();
+            do_action('zw_cacheman_purge_post', $show->ID);
         }
-    }
-
-    // Invalidate only when the sync changes stored video data.
-    if ($changed) {
-        \Streekomroep\TvGemistCache::invalidate();
-    }
-
-    // Purge changed shows; ZW Cacheman is optional.
-    foreach ($changed as $show_id) {
-        do_action('zw_cacheman_purge_post', $show_id);
     }
 }
 
