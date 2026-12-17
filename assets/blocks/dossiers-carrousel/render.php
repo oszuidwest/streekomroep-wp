@@ -21,10 +21,7 @@ $rows = $wpdb->get_results(
     . ' GROUP BY tt.term_id'
 );
 
-$latestByTerm = [];
-foreach ($rows as $row) {
-    $latestByTerm[(int) $row->term_id] = $row->latest;
-}
+$latestByTerm = array_column($rows, 'latest', 'term_id');
 
 // Include child-term publications when ordering parent dossiers.
 foreach (array_keys($latestByTerm) as $termId) {
