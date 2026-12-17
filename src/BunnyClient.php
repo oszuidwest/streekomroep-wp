@@ -137,12 +137,7 @@ class BunnyClient
         return $data;
     }
 
-    /**
-     * Sends a GET, or a POST when there is a JSON body.
-     *
-     * @return array|WP_Error
-     */
-    private function request(string $url, ?array $json = null)
+    private function request(string $url, ?array $json = null): array|WP_Error
     {
         return wp_remote_request($url, [
             'method' => $json === null ? 'GET' : 'POST',

@@ -293,7 +293,7 @@ function zw_rest_api_init()
         'sources',
         [
             'get_callback' => fn ($post_arr) => Timber::get_post($post_arr['id'])->getSources(),
-            // The editor never shows sources, so its requests skip the Bunny API call.
+            // The panel gets its preview from its own status route, so editor requests skip the Bunny API call.
             'schema' => ['context' => ['view', 'embed']],
         ]
     );
