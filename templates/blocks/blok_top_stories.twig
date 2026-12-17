@@ -1,7 +1,7 @@
 {% import 'partial/responsive-image.twig' as responsive %}
 
 <div class="max-w-960 mx-auto my-4 mt-0 sm:mt-4 sm:px-4">
-    {# Fixed three-slot layout (one lead, two secondaries); keep posts_per_page in front-page.php in sync. #}
+    {# Fixed three-slot layout (one lead, two secondaries); keep posts_per_page in assets/blocks/top-stories/render.php in sync. #}
     <div class="grid grid-cols-2 gap-0.5 sm:grid-cols-[1.8fr_1fr_1fr]">
         {% for post in block.posts %}
             <article class="flex flex-col {{ loop.first ? 'col-span-2 sm:col-span-1' }}" data-post-id="{{ post.id }}">

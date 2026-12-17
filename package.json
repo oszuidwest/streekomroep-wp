@@ -4,10 +4,11 @@
   "type": "module",
   "description": "WordPress theme for Streekomroep ZuidWest",
   "scripts": {
-    "build": "npm run build:tailwind && npm run build:videojs",
+    "build": "npm run build:tailwind && npm run build:videojs && npm run build:blocks",
     "watch:tailwind": "tailwindcss -i assets/style.css -o dist/style.css --watch & tailwindcss -i assets/editor.css -o dist/editor.css --watch",
     "build:tailwind": "tailwindcss -i assets/style.css -o dist/style.css --minify && tailwindcss -i assets/editor.css -o dist/editor.css --minify",
-    "build:videojs": "esbuild assets/videojs/video.js assets/videojs/live-video.js assets/videojs/audio.js --bundle --splitting --format=esm --minify --outdir=dist/videojs --chunk-names=chunks/[name]-[hash] --log-level=warning"
+    "build:videojs": "esbuild assets/videojs/video.js assets/videojs/live-video.js assets/videojs/audio.js --bundle --splitting --format=esm --minify --outdir=dist/videojs --chunk-names=chunks/[name]-[hash] --log-level=warning",
+    "build:blocks": "esbuild assets/blocks/editor.jsx --bundle --minify --jsx-factory=wp.element.createElement --jsx-fragment=wp.element.Fragment --outfile=dist/blocks/editor.js --log-level=warning"
   },
   "license": "MPL-2.0",
   "dependencies": {

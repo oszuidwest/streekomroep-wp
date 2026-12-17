@@ -3,6 +3,7 @@
 @import "./collapsible-icons.css";
 
 @config "../tailwind.config.js";
+@source not "./blocks/editor.jsx";
 
 .play-button-icon > svg {
     @apply block w-6 h-6;

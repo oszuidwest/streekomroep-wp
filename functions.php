@@ -147,6 +147,7 @@ require_once 'lib/fragment_feed.php';
 require_once 'lib/article_feed.php';
 require_once 'lib/tinymce.php';
 require_once 'lib/dashboard.php';
+require_once 'lib/desking.php';
 
 add_filter('timber/post/classmap', function ($base) {
     $custom = [
@@ -207,15 +208,6 @@ add_action('acf/init', function () {
         'menu_slug' => 'tv-instellingen',
         'capability' => 'manage_options',
         'icon_url' => 'dashicons-format-video',
-        'redirect' => false
-    ]);
-
-    acf_add_options_page([
-        'page_title' => 'Desking',
-        'menu_title' => 'Desking',
-        'menu_slug' => 'desking',
-        'capability' => 'manage_options',
-        'icon_url' => 'dashicons-layout',
         'redirect' => false
     ]);
 });

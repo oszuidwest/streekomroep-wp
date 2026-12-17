@@ -15,7 +15,7 @@ docker compose up -d
 PHP_VERSION=8.4 docker compose up -d --build
 ```
 
-The first start installs WordPress, creates the default menus and activates the theme. Every start installs the Composer and npm packages, builds the CSS and Video.js and puts the latest Secure Custom Fields in place. ACF is removed from the container if you installed it.
+The first start installs WordPress, creates the default menus and activates the theme. Every start installs the Composer and npm packages, builds the CSS, Video.js and the block editor script and puts the latest Secure Custom Fields in place. ACF is removed from the container if you installed it.
 
 - WordPress: <http://localhost:8080> (`admin` / `admin`)
 - phpMyAdmin: <http://localhost:8081> (`wordpress` / `wordpress`)
@@ -28,6 +28,7 @@ To work on the theme outside Docker:
 composer install
 npm install
 npm run build:videojs
+npm run build:blocks
 npm run watch:tailwind
 ```
 
@@ -39,7 +40,7 @@ npm install
 npm run build
 ```
 
-The last command compiles minified CSS from `assets/` into `dist/` and bundles each player in `assets/videojs/` with the pinned `@videojs/cdn` package into one module in `dist/videojs/`, so the players load from the theme instead of a CDN.
+The last command compiles minified CSS from `assets/` into `dist/` and bundles each player in `assets/videojs/` with the pinned `@videojs/cdn` package into one module in `dist/videojs/`, so the players load from the theme instead of a CDN. It also bundles the front page blocks' editor script from `assets/blocks/` into `dist/blocks/`.
 
 ### Quality checks
 
@@ -62,7 +63,7 @@ Use `composer lint:fix` to fix supported PHP and Twig formatting issues. Verify 
 | `src/` | PSR-4 classes in the `Streekomroep\` namespace |
 | `lib/` | WordPress hooks, post types, taxonomies and integrations |
 | `templates/` | Twig views |
-| `assets/` / `dist/` | Tailwind sources and generated CSS |
+| `assets/` / `dist/` | Sources for Tailwind, Video.js and the front page blocks, and their build output |
 | `static/` | Browser-side JavaScript |
 | `icons/` | SVG icons |
 | `streekomroep-acf-json/` | Version-controlled SCF/ACF field groups |
