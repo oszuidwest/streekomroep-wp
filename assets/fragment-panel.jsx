@@ -43,7 +43,7 @@ function FragmentPanel() {
         meta: select(editorStore).getEditedPostAttribute('meta'),
         opened: select(editorStore).isEditorPanelOpened(PANEL),
         canUpload: select('core').canUser('create', { kind: 'postType', name: 'attachment' }),
-    }));
+    }), []);
     const { editPost, lockPostSaving, unlockPostSaving, toggleEditorPanelOpened } = useDispatch(editorStore);
     const [progress, setProgress] = useState(null);
     const [error, setError] = useState('');
@@ -90,7 +90,7 @@ function FragmentPanel() {
     const upload = async (file) => {
         setError('');
         setProgress(0);
-        // Saving now would store a link to a video without a file.
+        // The link is set only once Bunny has the whole file, so a save before that would miss it.
         lockPostSaving(LOCK);
         try {
             const ticket = await apiFetch({
@@ -119,8 +119,6 @@ function FragmentPanel() {
                     onChange={(value) => setMeta('fragment_type', value)}
                 />
                 <TextControl
-                    __next40pxDefaultSize
-                    __nextHasNoMarginBottom
                     type="url"
                     label={type === 'Audio' ? 'Link naar het mp3-bestand' : 'Bunny-link (Direct Play URL)'}
                     value={url}
@@ -134,7 +132,6 @@ function FragmentPanel() {
                     </p>
                 ) : (
                     <FormFileUpload
-                        __next40pxDefaultSize
                         variant="secondary"
                         accept="video/*"
                         onChange={(event) => event.target.files[0] && upload(event.target.files[0])}
