@@ -90,7 +90,9 @@ class BunnyClient
     /** Moves a video to the Prullenbak collection, for cleanup by hand. It keeps playing. */
     public function trash(string $videoId): void
     {
-        $this->request('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos/' . $videoId, ['collectionId' => $this->collection('Prullenbak')]);
+        if ($collectionId = $this->collection('Prullenbak')) {
+            $this->request('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos/' . $videoId, ['collectionId' => $collectionId]);
+        }
     }
 
     /** Returns the ID of the collection with this name, and creates it when missing. Editors file fragments by year. */

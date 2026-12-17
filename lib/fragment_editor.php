@@ -59,12 +59,18 @@ add_action('rest_api_init', function () {
 });
 
 // A replaced fragment video moves to the Prullenbak collection in Bunny. Only the fragment library: TV gemist reads the show collections.
-add_action('update_postmeta', function (int $meta_id, int $post_id, string $meta_key) {
-    $id = $meta_key === 'fragment_url' ? BunnyClient::parseUrl(trim((string) get_post_meta($post_id, $meta_key, true))) : null;
-    if ($id && $id->libraryId == BunnyClient::getCredentials('fragmenten')?->libraryId) {
+add_action('update_postmeta', function (int $meta_id, int $post_id, string $meta_key, mixed $url) {
+    // Not for revisions: a preview saves the new link there while the fragment still plays the old one.
+    if ($meta_key !== 'fragment_url' || get_post_type($post_id) !== 'fragment') {
+        return;
+    }
+
+    $id = BunnyClient::parseUrl(trim((string) get_post_meta($post_id, $meta_key, true)));
+    // The old iframe link and the new player link of one video share its ID.
+    if ($id && $id->libraryId == BunnyClient::getCredentials('fragmenten')?->libraryId && $id->videoId !== BunnyClient::parseUrl(trim((string) $url))?->videoId) {
         wp_schedule_single_event(time(), 'zw_fragment_trash_video', [$id->videoId]);
     }
-}, 10, 3);
+}, 10, 4);
 
 add_action('zw_fragment_trash_video', function (string $videoId) {
     if ($credentials = BunnyClient::getCredentials('fragmenten')) {
