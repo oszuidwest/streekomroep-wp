@@ -566,7 +566,7 @@ function zw_embed($atts, $content, $shortcode_tag)
 }
 
 
-function zw_get_pages_by_template($template)
+function zw_get_pages_by_template(string|array $template)
 {
     return Timber::get_posts([
         'post_type' => 'page',
@@ -634,16 +634,14 @@ add_action('save_post_tv', function () {
 });
 
 /** Purges the pages that use these templates. ZW Cacheman 1.10.0+ handles the action; without it nothing happens. */
-function zw_purge_pages_by_template(string ...$templates): void
+function zw_purge_pages_by_template(array $templates): void
 {
     if (!has_action('zw_cacheman_purge_post')) {
         return;
     }
 
-    foreach ($templates as $template) {
-        foreach (zw_get_pages_by_template($template) as $page) {
-            do_action('zw_cacheman_purge_post', $page->ID);
-        }
+    foreach (zw_get_pages_by_template($templates) as $page) {
+        do_action('zw_cacheman_purge_post', $page->ID);
     }
 }
 
@@ -657,14 +655,14 @@ const ZW_SCHEDULE_PAGES = [
 add_action('acf/options_page/save', function ($post_id, $menu_slug) {
     $type = ['tv-instellingen' => 'tv', 'radio-instellingen' => 'fm'][$menu_slug] ?? null;
     if ($type) {
-        add_action('shutdown', fn () => zw_purge_pages_by_template(...ZW_SCHEDULE_PAGES[$type]), 20);
+        add_action('shutdown', fn () => zw_purge_pages_by_template(ZW_SCHEDULE_PAGES[$type]), 20);
     }
 }, 10, 2);
 
 // The guides and players show a published show's name, link and broadcast times.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post, bool $update, ?WP_Post $post_before) {
     if (isset(ZW_SCHEDULE_PAGES[$post->post_type]) && in_array('publish', [$post->post_status, $post_before?->post_status], true)) {
-        zw_purge_pages_by_template(...ZW_SCHEDULE_PAGES[$post->post_type]);
+        zw_purge_pages_by_template(ZW_SCHEDULE_PAGES[$post->post_type]);
     }
 }, 10, 4);
 
