@@ -68,14 +68,18 @@ class VideoCollection
         }
     }
 
+    /** What the theme reads. Bunny's other fields, such as view counts, would make an unchanged episode look changed. */
+    private const array STORED_FIELDS = ['guid', 'title', 'status', 'length', 'width', 'height', 'availableResolutions', 'thumbnailFileName', '_broadcastDate', '_broadcastTimestamp', '_description'];
+
     /**
-     * Pre-extracts broadcast dates before cron stores raw videos in post meta.
+     * Pre-extracts broadcast dates and keeps only the stored fields, before cron saves the videos in post meta.
      */
-    public static function preprocess(array $rawVideos): void
+    public static function preprocess(array $rawVideos): array
     {
-        foreach ($rawVideos as $rawVideo) {
+        return array_map(function (object $rawVideo) {
             self::preprocessOne($rawVideo);
-        }
+            return (object) array_intersect_key((array) $rawVideo, array_flip(self::STORED_FIELDS));
+        }, $rawVideos);
     }
 
     /**

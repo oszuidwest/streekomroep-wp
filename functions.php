@@ -666,8 +666,7 @@ function zw_project_cron()
             $videos = [];
         } else {
             try {
-                $videos = $client->fetchCollection($collectionId);
-                \Streekomroep\VideoCollection::preprocess($videos);
+                $videos = \Streekomroep\VideoCollection::preprocess($client->fetchCollection($collectionId));
             } catch (Exception $e) {
                 error_log($e);
                 continue;

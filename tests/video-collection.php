@@ -107,6 +107,11 @@ if (VideoCollection::findVideo(10, 'missing') !== null || VideoCollection::forTv
     $failures[] = 'lookup: expected no episode for an unknown GUID or non-array meta';
 }
 
+$stored = VideoCollection::preprocess([(object) ['guid' => 'g', 'status' => 4, 'views' => 7, 'metaTags' => null]])[0];
+if (property_exists($stored, 'views') || property_exists($stored, 'metaTags') || $stored->guid !== 'g' || !property_exists($stored, '_broadcastTimestamp')) {
+    $failures[] = 'stored fields: expected the read fields and broadcast data only, got ' . json_encode($stored);
+}
+
 if ($post_meta_reads !== 2) {
     $failures[] = 'request cache: expected one meta read per show, got ' . $post_meta_reads;
 }
