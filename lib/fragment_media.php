@@ -78,6 +78,13 @@ function zw_fragment_sideload_thumbnail(int $post_id, ?string $poster): void
 
 add_action('zw_fragment_sync_media', 'zw_fragment_sync_media');
 
+// A new link needs its own duration, so the job purges once that video plays, even at the same length.
+add_action('update_postmeta', function ($meta_id, $post_id, $meta_key) {
+    if ($meta_key === 'fragment_url') {
+        delete_post_meta($post_id, 'fragment_duur');
+    }
+}, 10, 3);
+
 // Runs after REST has saved the meta of the Bunny Media panel.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post) {
     if ($post->post_type === 'fragment') {

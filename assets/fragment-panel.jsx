@@ -10,7 +10,7 @@ const apiFetch = wp.apiFetch;
 const STATES = {
     processing: 'Bunny verwerkt de video. Je kunt al publiceren: de video, de duur en de afbeelding verschijnen vanzelf zodra Bunny klaar is.',
     failed: 'Bunny kon deze video niet verwerken. Upload hem opnieuw.',
-    unknown: 'Deze link kent Bunny niet. Plak de Direct Play URL uit Bunny of upload de video hier.',
+    unknown: 'De videostatus is niet beschikbaar. Controleer de Bunny-link of probeer het later opnieuw.',
 };
 const LOCK = 'zw-fragment-upload';
 const PANEL = 'zw-fragment/zw-fragment';
