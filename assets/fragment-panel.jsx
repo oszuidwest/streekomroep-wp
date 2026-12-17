@@ -148,6 +148,7 @@ function FragmentPanel() {
                         label={type === 'Audio' ? 'Link naar het mp3-bestand' : 'Bunny-link (Direct Play URL)'}
                         value={url}
                         disabled={uploading}
+                        autoFocus={showLink}
                         onChange={(value) => setMeta('fragment_url', value)}
                     />
                 ) : (
