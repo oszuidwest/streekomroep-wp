@@ -70,6 +70,7 @@ function FragmentPanel() {
         let timer;
         let current = true;
         const check = () => apiFetch({ path: `/streekomroep/v1/fragments/${postId}/video?url=${encodeURIComponent(url)}` })
+            .catch(() => ({ state: 'unknown' }))
             .then((response) => {
                 if (!current) {
                     return;
@@ -78,8 +79,7 @@ function FragmentPanel() {
                 if (response.state === 'processing') {
                     timer = setTimeout(check, 10000);
                 }
-            })
-            .catch(() => {});
+            });
         timer = setTimeout(check, 500);
         return () => {
             current = false;
