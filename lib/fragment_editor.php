@@ -54,7 +54,7 @@ function zw_fragment_start_upload(WP_REST_Request $request): array|WP_Error
     return $upload ?? new WP_Error('zw_bunny_create', 'Bunny kon de video niet aanmaken. Controleer de Bunny-instellingen voor fragmenten.', ['status' => 502]);
 }
 
-/** Tells the panel whether Bunny can play the video behind a link yet. */
+/** Tells the panel whether Bunny can play the video behind a link yet, with what to preview once it can. */
 function zw_fragment_video_state(WP_REST_Request $request): array
 {
     $video = VideoRenderer::resolveVideo($request['url']);
@@ -65,5 +65,5 @@ function zw_fragment_video_state(WP_REST_Request $request): array
         default => 'processing',
     };
 
-    return ['state' => $state];
+    return $state === 'ready' ? ['state' => $state, 'sources' => $video->getSources(), 'poster' => $video->getThumbnail()] : ['state' => $state];
 }

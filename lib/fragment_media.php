@@ -20,15 +20,14 @@ function zw_fragment_sync_media(int $post_id): void
     $source_url = $fragment->getUrl();
     try {
         $video = $fragment->getVideo();
-        $sources = $fragment->getSources();
+        // Feed readers cannot play HLS, so only a direct media file qualifies.
+        $source = array_find($fragment->getSources(), fn ($source) => $source['type'] !== 'application/x-mpegURL');
     } catch (Throwable $error) {
         error_log('Failed to resolve media for fragment ' . $fragment->ID . ': ' . $error->getMessage());
         $video = null;
-        $sources = [];
+        $source = null;
     }
 
-    // Feed readers cannot play HLS, so only a direct media file qualifies.
-    $source = array_find($sources, fn ($source) => $source['type'] !== 'application/x-mpegURL');
     $enclosure = null;
     if ($source) {
         $response = wp_safe_remote_head($source['src'], ['timeout' => 10, 'redirection' => 5]);

@@ -17,18 +17,7 @@ class Fragment extends Post
     public function getEmbed(?string $posterUrl = null)
     {
         $url = $this->getUrl();
-        if (!$url) {
-            return null;
-        }
-
-        $type = $this->getType();
-        if ($type === self::TYPE_VIDEO) {
-            $video = $this->getVideo();
-            if ($video) {
-                zw_require_videojs();
-                return VideoRenderer::renderPlayer($video, $posterUrl);
-            }
-        } elseif ($type === self::TYPE_AUDIO) {
+        if ($url && $this->getType() === self::TYPE_AUDIO) {
             zw_require_videojs('audio');
             return Timber::compile('partial/player-audio-fragment.twig', [
                 'src' => $url,
@@ -36,7 +25,13 @@ class Fragment extends Post
             ]);
         }
 
-        return null;
+        $video = $this->getVideo();
+        if (!$video) {
+            return null;
+        }
+
+        zw_require_videojs();
+        return VideoRenderer::renderPlayer($video, $posterUrl);
     }
 
     /**

@@ -2,7 +2,7 @@ import { Upload } from 'tus-js-client';
 
 const { registerPlugin } = wp.plugins;
 const { PluginDocumentSettingPanel, store: editorStore } = wp.editor;
-const { FormFileUpload, Notice, RadioControl, TextControl } = wp.components;
+const { Button, FormFileUpload, Notice, RadioControl, TextControl } = wp.components;
 const { useDispatch, useSelect } = wp.data;
 const { useEffect, useState } = wp.element;
 const apiFetch = wp.apiFetch;
@@ -47,10 +47,13 @@ function FragmentPanel() {
     const { editPost, lockPostSaving, unlockPostSaving, toggleEditorPanelOpened } = useDispatch(editorStore);
     const [progress, setProgress] = useState(null);
     const [error, setError] = useState('');
-    const [state, setState] = useState('');
+    const [video, setVideo] = useState({});
+    const [showLink, setShowLink] = useState(false);
     const type = meta?.fragment_type;
     const url = meta?.fragment_url ?? '';
     const uploading = progress !== null;
+    // Uploading is the usual route for a video, so its link waits behind a button.
+    const linkVisible = type === 'Audio' || !canUpload || showLink;
     const setMeta = (key, value) => editPost({ meta: { [key]: value } });
 
     // The panel holds what a fragment is about, so it opens with the editor.
@@ -62,7 +65,7 @@ function FragmentPanel() {
 
     // Ask WordPress whether Bunny can play the linked video, again every 10 seconds while it encodes.
     useEffect(() => {
-        setState('');
+        setVideo({});
         if (type !== 'Video' || !url || uploading) {
             return;
         }
@@ -75,7 +78,7 @@ function FragmentPanel() {
                 if (!current) {
                     return;
                 }
-                setState(response.state);
+                setVideo(response);
                 if (response.state === 'processing') {
                     timer = setTimeout(check, 10000);
                 }
@@ -118,13 +121,13 @@ function FragmentPanel() {
                     options={[{ label: 'Video', value: 'Video' }, { label: 'Audio', value: 'Audio' }]}
                     onChange={(value) => setMeta('fragment_type', value)}
                 />
-                <TextControl
-                    type="url"
-                    label={type === 'Audio' ? 'Link naar het mp3-bestand' : 'Bunny-link (Direct Play URL)'}
-                    value={url}
-                    disabled={uploading}
-                    onChange={(value) => setMeta('fragment_url', value)}
-                />
+                {video.state === 'ready' && (
+                    <video controls preload="metadata" poster={video.poster} style={{ width: '100%' }}>
+                        {video.sources.map((source) => <source key={source.src} src={source.src} type={source.type} />)}
+                    </video>
+                )}
+                {type === 'Audio' && url && <audio controls preload="none" src={url} style={{ width: '100%' }} />}
+                {STATES[video.state] && <Notice status={video.state === 'processing' ? 'info' : 'warning'} isDismissible={false}>{STATES[video.state]}</Notice>}
                 {type === 'Video' && canUpload && (uploading ? (
                     <p>
                         <progress max="100" value={progress} style={{ width: '100%' }} />
@@ -139,7 +142,19 @@ function FragmentPanel() {
                         {url ? 'Andere video uploaden' : 'Video uploaden'}
                     </FormFileUpload>
                 ))}
-                {STATES[state] && <Notice status={state === 'processing' ? 'info' : 'warning'} isDismissible={false}>{STATES[state]}</Notice>}
+                {linkVisible ? (
+                    <TextControl
+                        type="url"
+                        label={type === 'Audio' ? 'Link naar het mp3-bestand' : 'Bunny-link (Direct Play URL)'}
+                        value={url}
+                        disabled={uploading}
+                        onChange={(value) => setMeta('fragment_url', value)}
+                    />
+                ) : (
+                    <Button variant="link" onClick={() => setShowLink(true)}>
+                        {url ? 'Bunny-link bekijken of wijzigen' : 'Of plak een Bunny-link'}
+                    </Button>
+                )}
                 {error && <Notice status="error" isDismissible={false}>{error}</Notice>}
             </div>
         </PluginDocumentSettingPanel>
