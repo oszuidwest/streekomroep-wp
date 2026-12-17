@@ -19,7 +19,7 @@ function uploadToBunny(file, ticket, onProgress) {
         new Upload(file, {
             endpoint: 'https://video.bunnycdn.com/tusupload',
             retryDelays: [0, 3000, 10000, 30000, 60000],
-            // The signature is valid for this video only.
+            // Skip storing the fingerprint: each ticket targets a new video.
             storeFingerprintForResuming: false,
             headers: ticket.headers,
             metadata: { filetype: file.type, title: ticket.title },
@@ -50,7 +50,7 @@ function FragmentPanel() {
     const linkVisible = type === 'Audio' || !canUpload || showLink;
     const setMeta = (key, value) => editPost({ meta: { [key]: value } });
 
-    // Poll the video state every 10 seconds while Bunny encodes.
+    // Poll every 10 seconds while Bunny encodes, so the preview appears once it is ready.
     useEffect(() => {
         setVideo({});
         if (type !== 'Video' || !url || uploading) {

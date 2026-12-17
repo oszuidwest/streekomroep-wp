@@ -291,7 +291,7 @@ function zw_rest_api_init()
         'sources',
         [
             'get_callback' => fn ($post_arr) => Timber::get_post($post_arr['id'])->getSources(),
-            // Not in edit context: the panel uses its own route.
+            // Not in edit context, to avoid a redundant Bunny lookup; the panel uses its own route.
             'schema' => ['context' => ['view', 'embed']],
         ]
     );

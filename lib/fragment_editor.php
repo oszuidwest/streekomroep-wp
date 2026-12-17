@@ -1,11 +1,15 @@
 <?php
 
-/** Bunny Media panel of the fragment editor: videos upload from the browser to Bunny with a signed ticket. */
+/**
+ * Bunny Media panel of the fragment editor.
+ *
+ * Videos go from the browser straight to Bunny with a signed ticket: past our upload limit, and without the API key.
+ */
 
 use Streekomroep\BunnyClient;
 use Streekomroep\VideoRenderer;
 
-// Fragments always use the block editor.
+// The Bunny Media panel needs the block editor.
 add_filter('use_block_editor_for_post', fn (bool $use, WP_Post $post) => $use || $post->post_type === 'fragment', 101, 2);
 
 add_action('enqueue_block_editor_assets', function () {

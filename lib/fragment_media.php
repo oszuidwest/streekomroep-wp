@@ -39,7 +39,7 @@ function zw_fragment_sync_media(int $post_id): void
         return;
     }
 
-    // Purge when the duration or enclosure changes, e.g. once a video plays.
+    // Pages cached while Bunny encoded have no player yet, so purge when the duration or enclosure changes.
     // A string, so update_post_meta() returns false when unchanged.
     $changed = $video && update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration());
     if ($video?->getThumbnail() && !get_post_thumbnail_id($fragment->ID)) {
@@ -59,7 +59,7 @@ function zw_fragment_sync_media(int $post_id): void
     // Enclosure last: the retry skips fragments that have one.
     $changed = ($enclosure ? update_post_meta($fragment->ID, 'enclosure', $enclosure) : delete_post_meta($fragment->ID, 'enclosure')) || $changed;
 
-    // ZW Cacheman is optional.
+    // ZW Cacheman is optional; without it, skip the article lookup.
     if ($changed && has_action('zw_cacheman_purge_post')) {
         // Linked articles embed the player too.
         foreach ([$fragment->ID, ...array_column(fragment_get_posts($fragment->ID)->to_array(), 'id')] as $id) {
@@ -70,14 +70,14 @@ function zw_fragment_sync_media(int $post_id): void
 
 add_action('zw_fragment_sync_media', 'zw_fragment_sync_media');
 
-// Runs after REST has saved the panel meta.
+// Queued after REST has saved the panel meta, so the Bunny calls run in cron.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post) {
     if ($post->post_type === 'fragment') {
         wp_schedule_single_event(time(), 'zw_fragment_sync_media', [$post_id]);
     }
 }, 10, 2);
 
-// Retry fragments without an enclosure.
+// Retry fragments without an enclosure, e.g. videos Bunny was still encoding.
 add_action('zw_10mins', function () {
     $batch_size = (int) get_option('posts_per_rss');
     $page = (int) get_option('zw_fragment_enclosure_page', 1);
