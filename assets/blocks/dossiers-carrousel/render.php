@@ -39,4 +39,4 @@ foreach (array_keys($latestByTerm) as $termId) {
 
 usort($terms, fn ($lhs, $rhs) => strcmp($latestByTerm[$rhs->id] ?? '', $latestByTerm[$lhs->id] ?? ''));
 
-zw_render_desking_block('blok_dossiers_carrousel', ['terms' => $terms]);
+zw_render_desking_block('blok_dossiers_carrousel', ['heading' => $attributes['heading'], 'terms' => $terms]);

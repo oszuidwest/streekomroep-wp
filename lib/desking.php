@@ -31,6 +31,9 @@ function zw_desking_block_settings(): array
         'streekomroep/dossiers-carrousel' => [
             'title' => 'Dossiers carrousel',
             'description' => 'Dossiers met minstens twee artikelen of fragmenten, die met het nieuwste artikel eerst.',
+            'attributes' => [
+                'heading' => $heading,
+            ],
         ],
         'streekomroep/fragmenten-carrousel' => [
             'title' => 'Fragmenten carrousel',
