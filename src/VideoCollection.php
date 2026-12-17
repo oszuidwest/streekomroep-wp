@@ -9,16 +9,6 @@ use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
 
 class VideoCollection
 {
-    private static ?FrontMatterParser $parser = null;
-
-    private static function getParser(): FrontMatterParser
-    {
-        if (!self::$parser) {
-            self::$parser = new FrontMatterParser(new SymfonyYamlFrontMatterParser());
-        }
-        return self::$parser;
-    }
-
     /** Fields the theme reads. Others, like view counts, would count as a change. */
     private const array STORED_FIELDS = ['guid', 'title', 'status', 'length', 'width', 'height', 'availableResolutions', 'thumbnailFileName'];
 
@@ -38,7 +28,8 @@ class VideoCollection
         }
 
         try {
-            $result = self::getParser()->parse($description);
+            static $parser = new FrontMatterParser(new SymfonyYamlFrontMatterParser());
+            $result = $parser->parse($description);
             $yaml = $result->getFrontMatter();
             $video->_description = $result->getContent();
         } catch (InvalidFrontMatterException) {
