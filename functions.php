@@ -210,15 +210,6 @@ add_action('acf/init', function () {
         'icon_url' => 'dashicons-format-video',
         'redirect' => false
     ]);
-
-    acf_add_options_page([
-        'page_title' => 'Desking',
-        'menu_title' => 'Desking',
-        'menu_slug' => 'desking',
-        'capability' => 'manage_options',
-        'icon_url' => 'dashicons-layout',
-        'redirect' => false
-    ]);
 });
 
 function zw_parse_query(WP_Query $query)

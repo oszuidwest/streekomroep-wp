@@ -1,5 +1,8 @@
 {% extends 'base.twig' %}
 
 {% block content %}
-    {{ blocks }}
+    {# Desking: the front page's own blocks. is_page() is false when the front page shows the latest posts. #}
+    {% if function('is_page') %}
+        {{ function('do_blocks', post.post_content) }}
+    {% endif %}
 {% endblock %}

@@ -221,7 +221,6 @@ function Edit( { name, attributes, setAttributes } ) {
 	);
 }
 
-// lib/desking.php passes the names of the registered Desking blocks.
-for ( const name of window.zwDeskingBlocks ) {
+for ( const name of Object.keys( SKETCHES ) ) {
 	registerBlockType( name, { edit: Edit } );
 }

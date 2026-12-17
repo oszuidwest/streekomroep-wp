@@ -105,7 +105,6 @@ add_action('enqueue_block_editor_assets', function (): void {
 
     $version = wp_get_theme()->get('Version');
     wp_enqueue_script('streekomroep-desking', get_theme_file_uri('dist/blocks/editor.js'), ['wp-block-editor', 'wp-blocks', 'wp-components', 'wp-core-data', 'wp-element'], $version, true);
-    wp_add_inline_script('streekomroep-desking', 'var zwDeskingBlocks = ' . wp_json_encode(zw_desking_blocks()) . ';', 'before');
 });
 
 // enqueue_block_assets also fills the editor canvas iframe.
