@@ -8,7 +8,7 @@
     "watch:tailwind": "tailwindcss -i assets/style.css -o dist/style.css --watch & tailwindcss -i assets/editor.css -o dist/editor.css --watch",
     "build:tailwind": "tailwindcss -i assets/style.css -o dist/style.css --minify && tailwindcss -i assets/editor.css -o dist/editor.css --minify",
     "build:videojs": "esbuild assets/videojs/video.js assets/videojs/live-video.js assets/videojs/audio.js --bundle --splitting --format=esm --minify --outdir=dist/videojs --chunk-names=chunks/[name]-[hash] --log-level=warning",
-    "build:editor": "esbuild assets/fragment-panel.jsx --bundle --minify --jsx-factory=wp.element.createElement --jsx-fragment=wp.element.Fragment --outfile=dist/fragment-panel.js --log-level=warning"
+    "build:editor": "esbuild assets/fragment-panel.jsx --bundle --minify --jsx-factory=wp.element.createElement --outfile=dist/fragment-panel.js --log-level=warning"
   },
   "license": "MPL-2.0",
   "dependencies": {

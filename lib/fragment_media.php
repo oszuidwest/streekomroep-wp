@@ -48,10 +48,11 @@ function zw_fragment_sync_media(int $post_id): void
     if ($video) {
         // A new duration means a video that just became playable, and pages cached while
         // Bunny encoded show no player yet. A string, so an unchanged value returns false.
-        if (update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration())) {
+        $new = update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration());
+        zw_fragment_sideload_thumbnail($fragment->ID, $video->getThumbnail());
+        if ($new) {
             do_action('zw_cacheman_purge_post', $fragment->ID);
         }
-        zw_fragment_sideload_thumbnail($fragment->ID, $video->getThumbnail());
     }
 }
 

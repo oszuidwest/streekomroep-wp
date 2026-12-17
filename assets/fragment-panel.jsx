@@ -42,7 +42,7 @@ function FragmentPanel() {
         title: select(editorStore).getEditedPostAttribute('title'),
         meta: select(editorStore).getEditedPostAttribute('meta'),
         opened: select(editorStore).isEditorPanelOpened(PANEL),
-        canUpload: select('core').canUser('create', { kind: 'root', name: 'media' }),
+        canUpload: select('core').canUser('create', { kind: 'postType', name: 'attachment' }),
     }));
     const { editPost, lockPostSaving, unlockPostSaving, toggleEditorPanelOpened } = useDispatch(editorStore);
     const [progress, setProgress] = useState(null);
