@@ -71,9 +71,9 @@ add_filter('allowed_block_types_all', function ($allowed, WP_Block_Editor_Contex
     return $context->post && zw_is_front_page_id($context->post->ID) ? zw_desking_blocks() : $allowed;
 }, 20, 2);
 
-// Desking stays administrator work: editing the front page needs manage_options.
+// Desking stays administrator work: editing the front page needs manage_options. WordPress already guards deleting it.
 add_filter('map_meta_cap', function (array $caps, string $cap, int $user_id, array $args): array {
-    if (in_array($cap, ['edit_post', 'edit_page', 'delete_post', 'delete_page', 'publish_post'], true) && zw_is_front_page_id((int) ($args[0] ?? 0))) {
+    if (in_array($cap, ['edit_post', 'edit_page', 'publish_post'], true) && zw_is_front_page_id((int) ($args[0] ?? 0))) {
         $caps[] = 'manage_options';
     }
 
