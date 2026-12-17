@@ -1,6 +1,6 @@
 <?php
 
-$dossier = get_term((int) $attributes['dossier'], 'dossier');
+$dossier = get_term($attributes['dossier'], 'dossier');
 if (!$dossier instanceof WP_Term) {
     zw_render_desking_block('error', ['error' => 'Er is geen dossier geselecteerd']);
     return;
@@ -12,8 +12,8 @@ zw_render_desking_block('blok_dossier', [
     'heading' => $heading !== '' ? $heading : $dossier->name,
     'term' => Timber\Timber::get_term($dossier),
     'posts' => Timber\Timber::get_posts([
-        'posts_per_page' => max(1, min(24, (int) $attributes['count'])),
-        'offset' => max(0, (int) $attributes['offset']),
+        'posts_per_page' => $attributes['count'],
+        'offset' => $attributes['offset'],
         'post_type' => 'post',
         'post_status' => 'publish',
         'no_found_rows' => true,

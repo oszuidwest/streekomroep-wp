@@ -12,8 +12,10 @@
 			"default": ""
 		},
 		"count": {
-			"type": "number",
-			"default": 4
+			"type": "integer",
+			"default": 4,
+			"minimum": 1,
+			"maximum": 24
 		},
 		"dedupe": {
 			"type": "boolean",
@@ -27,7 +29,5 @@
 		"reusable": false
 	},
 	"textdomain": "streekomroep",
-	"editorScript": "file:./index.js",
-	"editorStyle": "file:./index.css",
 	"render": "file:./render.php"
 }

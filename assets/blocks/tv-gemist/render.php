@@ -1,6 +1,6 @@
 <?php
 
-$resolved = Streekomroep\TvGemistCache::getBlock((bool) $attributes['dedupe'], max(1, min(24, (int) $attributes['count'])));
+$resolved = Streekomroep\TvGemistCache::getBlock($attributes['dedupe'], $attributes['count']);
 
 zw_render_desking_block('blok_tv_gemist', [
     'heading' => $attributes['heading'],

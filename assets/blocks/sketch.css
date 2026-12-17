@@ -144,19 +144,16 @@
 	aspect-ratio: 16 / 9;
 }
 
-.zw-sketch__fragments-row {
+.zw-sketch__fragments {
+	display: flex;
+	gap: 8px;
 	margin-top: 16px;
+	overflow: hidden;
 }
 
-.zw-sketch__fragments-row > * {
+.zw-sketch__fragments > * {
 	flex: none;
 	width: clamp(160px, calc((100% - 8px) / 2), 220px);
-}
-
-.zw-sketch__fragments-grid {
-	display: none;
-	grid-template-columns: repeat(4, 1fr);
-	margin-top: 16px;
 }
 
 /* Dossier: wide image on top on mobile, tall image left from lg. */
@@ -165,12 +162,8 @@
 	gap: 12px;
 }
 
-.zw-sketch__dossier-wide {
+.zw-sketch__dossier > .zw-sketch__box {
 	aspect-ratio: 21 / 9;
-}
-
-.zw-sketch__dossier-tall {
-	display: none;
 }
 
 @media (min-width: 640px) {
@@ -210,12 +203,14 @@
 		width: calc((100% - 24px) / 4);
 	}
 
-	.zw-sketch__fragments-row {
-		display: none;
+	.zw-sketch__fragments {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 16px;
 	}
 
-	.zw-sketch__fragments-grid {
-		display: grid;
+	.zw-sketch__fragments > * {
+		width: auto;
 	}
 }
 
@@ -234,12 +229,8 @@
 		grid-template-columns: 1fr 2fr;
 	}
 
-	.zw-sketch__dossier-wide {
-		display: none;
-	}
-
-	.zw-sketch__dossier-tall {
-		display: block;
+	.zw-sketch__dossier > .zw-sketch__box {
+		aspect-ratio: auto;
 		min-height: 160px;
 	}
 }

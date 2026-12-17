@@ -1,22 +1,19 @@
-import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
-import { getBlockType } from '@wordpress/blocks';
-import {
-	PanelBody,
-	RangeControl,
-	SelectControl,
-	TextControl,
-	ToggleControl,
-} from '@wordpress/components';
-import { useEntityRecords } from '@wordpress/core-data';
+// Editor side of the Desking blocks (lib/desking.php). Built with esbuild against the wp.* globals.
+const { InspectorControls, useBlockProps } = wp.blockEditor;
+const { getBlockType, registerBlockType } = wp.blocks;
+const { PanelBody, RangeControl, SelectControl, TextControl, ToggleControl } =
+	wp.components;
+const { useEntityRecords } = wp.coreData;
 
-import './sketch.css';
+const times = ( count, render ) =>
+	Array.from( { length: count }, ( _, i ) => render( i ) );
 
 const Box = ( { className = '' } ) => (
 	<span className={ `zw-sketch__box ${ className }` } />
 );
 
 const Lines = ( { count = 2 } ) =>
-	Array.from( { length: count }, ( _, i ) => (
+	times( count, ( i ) => (
 		<span
 			key={ i }
 			className={ `zw-sketch__line${
@@ -25,8 +22,14 @@ const Lines = ( { count = 2 } ) =>
 		/>
 	) );
 
-const times = ( count, render ) =>
-	Array.from( { length: count }, ( _, i ) => render( i ) );
+const Tile = ( { lines, className = '' } ) => (
+	<div className={ className }>
+		<Box />
+		<div>
+			<Lines count={ lines } />
+		</div>
+	</div>
+);
 
 // A grey sketch of each block's layout on the site, per breakpoint (see sketch.css).
 const SKETCHES = {
@@ -46,12 +49,7 @@ const SKETCHES = {
 	'streekomroep/artikel-lijst': ( { count } ) => (
 		<div className="zw-sketch__grid zw-sketch__articles">
 			{ times( count, ( i ) => (
-				<div key={ i } className="zw-sketch__tile">
-					<Box />
-					<div>
-						<Lines count={ 3 } />
-					</div>
-				</div>
+				<Tile key={ i } lines={ 3 } className="zw-sketch__tile" />
 			) ) }
 		</div>
 	),
@@ -59,12 +57,7 @@ const SKETCHES = {
 		<div className="zw-sketch__band">
 			<div className="zw-sketch__grid zw-sketch__videos">
 				{ times( count, ( i ) => (
-					<div key={ i } className="zw-sketch__video">
-						<Box />
-						<div>
-							<Lines />
-						</div>
-					</div>
+					<Tile key={ i } lines={ 2 } className="zw-sketch__video" />
 				) ) }
 			</div>
 			<div className="zw-sketch__chips">
@@ -83,26 +76,13 @@ const SKETCHES = {
 	),
 	'streekomroep/fragmenten-carrousel': () => (
 		<div className="zw-sketch__band">
-			<div className="zw-sketch__grid zw-sketch__fragment">
-				<Box />
-				<div>
-					<Lines count={ 3 } />
-				</div>
-			</div>
-			<div className="zw-sketch__row zw-sketch__fragments-row">
+			<Tile
+				lines={ 3 }
+				className="zw-sketch__grid zw-sketch__fragment"
+			/>
+			<div className="zw-sketch__fragments">
 				{ times( 4, ( i ) => (
-					<div key={ i } className="zw-sketch__fragment">
-						<Box />
-						<Lines count={ 1 } />
-					</div>
-				) ) }
-			</div>
-			<div className="zw-sketch__grid zw-sketch__fragments-grid">
-				{ times( 4, ( i ) => (
-					<div key={ i } className="zw-sketch__fragment">
-						<Box />
-						<Lines count={ 1 } />
-					</div>
+					<Tile key={ i } lines={ 1 } className="zw-sketch__fragment" />
 				) ) }
 			</div>
 		</div>
@@ -110,8 +90,7 @@ const SKETCHES = {
 	'streekomroep/dossier': ( { count } ) => (
 		<div className="zw-sketch__band">
 			<div className="zw-sketch__dossier">
-				<Box className="zw-sketch__dossier-wide" />
-				<Box className="zw-sketch__dossier-tall" />
+				<Box />
 				<div>
 					<Lines />
 					{ times( count, ( i ) => (
@@ -123,17 +102,7 @@ const SKETCHES = {
 	),
 };
 
-function useDossiers() {
-	const { records } = useEntityRecords( 'taxonomy', 'dossier', {
-		per_page: -1,
-		orderby: 'name',
-		_fields: 'id,name',
-	} );
-
-	return records ?? [];
-}
-
-function summary( attributes, dossiers, isVideo ) {
+function summary( attributes, dossiers ) {
 	const { heading, dossier, count, offset, dedupe } = attributes;
 	const parts = [];
 
@@ -147,7 +116,9 @@ function summary( attributes, dossiers, isVideo ) {
 		);
 	}
 	if ( count !== undefined ) {
-		parts.push( `${ count } ${ isVideo ? "video's" : 'artikelen' }` );
+		parts.push(
+			`${ count } ${ dedupe === undefined ? 'artikelen' : "video's" }`
+		);
 	}
 	if ( offset ) {
 		parts.push( `vanaf het ${ offset + 1 }e` );
@@ -160,11 +131,16 @@ function summary( attributes, dossiers, isVideo ) {
 }
 
 // One edit for every Desking block: a control for each attribute the block has, and a sketch instead of a preview.
-export default function Edit( { name, attributes, setAttributes } ) {
+function Edit( { name, attributes, setAttributes } ) {
 	const { heading, dossier, count, offset, dedupe } = attributes;
-	const dossiers = useDossiers();
+	const dossiers =
+		useEntityRecords( 'taxonomy', 'dossier', {
+			per_page: -1,
+			orderby: 'name',
+			_fields: 'id,name',
+		} ).records ?? [];
 	const Sketch = SKETCHES[ name ];
-	const blockProps = useBlockProps( { className: 'zw-sketch' } );
+	const set = ( key ) => ( value ) => setAttributes( { [ key ]: value } );
 
 	return (
 		<>
@@ -181,9 +157,7 @@ export default function Edit( { name, attributes, setAttributes } ) {
 										: 'Leeg laat geen kop zien.'
 								}
 								value={ heading }
-								onChange={ ( value ) =>
-									setAttributes( { heading: value } )
-								}
+								onChange={ set( 'heading' ) }
 							/>
 						) }
 						{ dossier !== undefined && (
@@ -210,9 +184,7 @@ export default function Edit( { name, attributes, setAttributes } ) {
 								min={ 1 }
 								max={ 24 }
 								value={ count }
-								onChange={ ( value ) =>
-									setAttributes( { count: value } )
-								}
+								onChange={ set( 'count' ) }
 							/>
 						) }
 						{ offset !== undefined && (
@@ -223,32 +195,33 @@ export default function Edit( { name, attributes, setAttributes } ) {
 								min={ 0 }
 								max={ 24 }
 								value={ offset }
-								onChange={ ( value ) =>
-									setAttributes( { offset: value } )
-								}
+								onChange={ set( 'offset' ) }
 							/>
 						) }
 						{ dedupe !== undefined && (
 							<ToggleControl
 								label="Eén uitzending per programma"
 								checked={ dedupe }
-								onChange={ ( value ) =>
-									setAttributes( { dedupe: value } )
-								}
+								onChange={ set( 'dedupe' ) }
 							/>
 						) }
 					</PanelBody>
 				</InspectorControls>
 			) }
-			<div { ...blockProps }>
+			<div { ...useBlockProps( { className: 'zw-sketch' } ) }>
 				<div className="zw-sketch__label">
 					<strong>{ getBlockType( name )?.title }</strong>
 					<span className="zw-sketch__summary">
-						{ summary( attributes, dossiers, name.includes( 'tv' ) ) }
+						{ summary( attributes, dossiers ) }
 					</span>
 				</div>
 				<Sketch { ...attributes } />
 			</div>
 		</>
 	);
+}
+
+// lib/desking.php passes the names of the registered Desking blocks.
+for ( const name of window.zwDeskingBlocks ) {
+	registerBlockType( name, { edit: Edit } );
 }
