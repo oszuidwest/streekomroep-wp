@@ -39,7 +39,7 @@ $args = [
 ];
 register_post_type('fragment', $args);
 
-// Edited in the fragment panel of the block editor (lib/fragment_editor.php).
+// Edited in the Bunny Media panel of the block editor (lib/fragment_editor.php).
 // Duration stays out of REST, so an open editor cannot overwrite what the media job wrote.
 register_post_meta('fragment', 'fragment_type', [
     'type' => 'string',

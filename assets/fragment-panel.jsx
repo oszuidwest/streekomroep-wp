@@ -100,7 +100,7 @@ function FragmentPanel() {
     };
 
     return (
-        <PluginDocumentSettingPanel name="zw-fragment" title="Fragment">
+        <PluginDocumentSettingPanel name="zw-fragment" title="Bunny Media">
             <div style={{ display: 'grid', gap: '16px' }}>
                 <RadioControl
                     label="Soort"

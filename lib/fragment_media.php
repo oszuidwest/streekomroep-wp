@@ -85,7 +85,7 @@ function zw_fragment_sideload_thumbnail(int $post_id, ?string $poster): void
 
 add_action('zw_fragment_sync_media', 'zw_fragment_sync_media');
 
-// Runs after REST has saved the meta of the fragment panel.
+// Runs after REST has saved the meta of the Bunny Media panel.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post) {
     if ($post->post_type === 'fragment') {
         delete_post_meta($post_id, 'enclosure');

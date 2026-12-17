@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The fragment panel of the block editor (assets/fragment-panel.jsx). A video upload goes
+ * The Bunny Media panel of the fragment editor (assets/fragment-panel.jsx). A video upload goes
  * from the browser straight to Bunny Stream over TUS, so the file passes neither PHP nor
  * Cloudflare's request size limit, and the API key stays here: the browser only gets a
  * signature for the one video it uploads.
