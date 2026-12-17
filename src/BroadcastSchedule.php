@@ -151,7 +151,7 @@ class BroadcastSchedule
                 if ($broadcast->start > $time) {
                     $newBroadcasts[] = new RadioBroadcast($fillerTitle, $time, $broadcast->start);
                 }
-                // Overlapping rules must not move the cursor back. The start counts too: a rule past midnight ends before it.
+                // Keep the latest time reached: rules can overlap, and a rule past midnight has its end before its start.
                 $time = max($time, $broadcast->start, $broadcast->end);
             }
 
