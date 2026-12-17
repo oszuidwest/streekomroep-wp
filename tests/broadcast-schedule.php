@@ -6,7 +6,6 @@
  * Run with: composer test:broadcast-schedule
  */
 
-// phpcs:disable PSR1.Classes.ClassDeclaration.MultipleClasses, PSR1.Files.SideEffects.FoundWithSymbols -- Test doubles.
 namespace Timber {
     class Timber
     {
