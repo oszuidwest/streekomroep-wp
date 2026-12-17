@@ -52,8 +52,12 @@ function zw_fragment_sync_media(int $post_id): void
         $changed = update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration()) || $changed;
     }
 
-    if ($changed) {
-        do_action('zw_cacheman_purge_post', $fragment->ID);
+    // ZW Cacheman is optional; without it, skip the lookup of linked articles.
+    if ($changed && has_action('zw_cacheman_purge_post')) {
+        // Articles linked to the fragment show its player too.
+        foreach ([$fragment->ID, ...array_column(fragment_get_posts($fragment->ID)->to_array(), 'id')] as $id) {
+            do_action('zw_cacheman_purge_post', $id);
+        }
     }
 }
 
