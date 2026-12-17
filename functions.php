@@ -668,7 +668,7 @@ function zw_project_cron()
             continue;
         }
 
-        // Only a change resets the catch-up data and purges the show. ZW Cacheman is optional.
+        // Only a change resets the catch-up data and purges the show page, front page and TV archive. ZW Cacheman is optional.
         if (update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false) {
             \Streekomroep\TvGemistCache::invalidate();
             do_action('zw_cacheman_purge_post', $show->ID);
