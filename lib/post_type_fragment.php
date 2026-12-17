@@ -39,8 +39,8 @@ $args = [
 ];
 register_post_type('fragment', $args);
 
-// Edited in the Bunny Media panel of the block editor (lib/fragment_editor.php).
-// Duration stays out of REST, so an open editor cannot overwrite what the media job wrote.
+// Edited in the Bunny Media panel (lib/fragment_editor.php).
+// Duration is not in REST, so the editor cannot overwrite the synced value.
 register_post_meta('fragment', 'fragment_type', [
     'type' => 'string',
     'single' => true,

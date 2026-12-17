@@ -20,7 +20,7 @@ function uploadToBunny(file, ticket, onProgress) {
         new Upload(file, {
             endpoint: 'https://video.bunnycdn.com/tusupload',
             retryDelays: [0, 3000, 10000, 30000, 60000],
-            // The signature belongs to one video, so a new page cannot resume this upload anyway.
+            // The signature is valid for this video only.
             storeFingerprintForResuming: false,
             headers: {
                 AuthorizationSignature: ticket.signature,
@@ -52,18 +52,18 @@ function FragmentPanel() {
     const type = meta?.fragment_type;
     const url = meta?.fragment_url ?? '';
     const uploading = progress !== null;
-    // Uploading is the usual route for a video, so its link waits behind a button.
+    // Editors who can upload see the link field on request.
     const linkVisible = type === 'Audio' || !canUpload || showLink;
     const setMeta = (key, value) => editPost({ meta: { [key]: value } });
 
-    // The panel holds what a fragment is about, so it opens with the editor.
+    // Open the panel by default.
     useEffect(() => {
         if (!opened) {
             toggleEditorPanelOpened(PANEL);
         }
     }, []);
 
-    // Ask WordPress whether Bunny can play the linked video, again every 10 seconds while it encodes.
+    // Poll the video state every 10 seconds while Bunny encodes.
     useEffect(() => {
         setVideo({});
         if (type !== 'Video' || !url || uploading) {
@@ -93,7 +93,7 @@ function FragmentPanel() {
     const upload = async (file) => {
         setError('');
         setProgress(0);
-        // The link is set only once Bunny has the whole file, so a save before that would miss it.
+        // The link is set after the upload, so block saving until then.
         lockPostSaving(LOCK);
         try {
             const ticket = await apiFetch({

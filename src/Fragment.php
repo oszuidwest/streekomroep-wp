@@ -59,7 +59,7 @@ class Fragment extends Post
         return (string) $this->raw_meta('fragment_url');
     }
 
-    /** Returns the Bunny video of a video fragment once it plays. The first call asks the Bunny API. */
+    /** Returns the Bunny video once it is playable. */
     public function getVideo(): ?Video
     {
         $this->video ??= ($this->getType() === self::TYPE_VIDEO ? VideoRenderer::resolveVideo($this->getUrl()) : null) ?? false;

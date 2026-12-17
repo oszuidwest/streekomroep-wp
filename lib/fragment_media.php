@@ -1,10 +1,7 @@
 <?php
 
 /**
- * Copies a fragment's Bunny media data to WordPress: the duration, a featured image
- * when there is none, and the media file as core `enclosure` meta, which WordPress
- * prints in RSS and Atom feeds. Resolving costs a Bunny API call and a HEAD request,
- * so it runs off the editor request, and a video still encoding is tried again later.
+ * Syncs a fragment's feed enclosure, and for Bunny videos its duration and featured image.
  */
 
 use Streekomroep\Fragment;
@@ -20,7 +17,7 @@ function zw_fragment_sync_media(int $post_id): void
     $source_url = $fragment->getUrl();
     try {
         $video = $fragment->getVideo();
-        // Feed readers cannot play HLS, so only a direct media file qualifies.
+        // Feed readers cannot play HLS.
         $source = array_find($fragment->getSources(), fn ($source) => $source['type'] !== 'application/x-mpegURL');
     } catch (Throwable $error) {
         error_log('Failed to resolve media for fragment ' . $fragment->ID . ': ' . $error->getMessage());
@@ -37,40 +34,39 @@ function zw_fragment_sync_media(int $post_id): void
         }
     }
 
-    // Never write a result for a URL an editor replaced while we were resolving.
+    // Skip if the URL changed meanwhile.
     wp_cache_delete($fragment->ID, 'post_meta');
     if ($source_url !== get_post_meta($fragment->ID, 'fragment_url', true)) {
         return;
     }
 
-    // Pages cached while Bunny encoded show no player yet. A video that became playable
-    // stores a new duration or media file (its URL holds the video ID), so purge on either.
-    // The duration is a string, so an unchanged value returns false.
+    // Purge when the duration or enclosure changes, e.g. once a video plays.
+    // A string, so update_post_meta() returns false when unchanged.
     $changed = $video && update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration());
     if ($video) {
         zw_fragment_sideload_thumbnail($fragment->ID, $video->getThumbnail());
     }
 
-    // The enclosure goes last: the ten-minute retry skips fragments that have one.
+    // Enclosure last: the retry skips fragments that have one.
     $changed = ($enclosure ? update_post_meta($fragment->ID, 'enclosure', $enclosure) : delete_post_meta($fragment->ID, 'enclosure')) || $changed;
 
-    // ZW Cacheman is optional; without it, skip the lookup of linked articles.
+    // ZW Cacheman is optional.
     if ($changed && has_action('zw_cacheman_purge_post')) {
-        // Articles linked to the fragment show its player too.
+        // Linked articles embed the player too.
         foreach ([$fragment->ID, ...array_column(fragment_get_posts($fragment->ID)->to_array(), 'id')] as $id) {
             do_action('zw_cacheman_purge_post', $id);
         }
     }
 }
 
-/** Makes Bunny's thumbnail the featured image of a fragment that has none. */
+/** Sets Bunny's thumbnail as featured image if there is none. */
 function zw_fragment_sideload_thumbnail(int $post_id, ?string $poster): void
 {
     if (!$poster || get_post_thumbnail_id($post_id)) {
         return;
     }
 
-    // Cron runs outside wp-admin, where these are not loaded.
+    // Not loaded outside wp-admin.
     require_once ABSPATH . 'wp-admin/includes/file.php';
     require_once ABSPATH . 'wp-admin/includes/media.php';
     require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -86,14 +82,14 @@ function zw_fragment_sideload_thumbnail(int $post_id, ?string $poster): void
 
 add_action('zw_fragment_sync_media', 'zw_fragment_sync_media');
 
-// Runs after REST has saved the meta of the Bunny Media panel.
+// Runs after REST has saved the panel meta.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post) {
     if ($post->post_type === 'fragment') {
         wp_schedule_single_event(time(), 'zw_fragment_sync_media', [$post_id]);
     }
 }, 10, 2);
 
-// Retry fragments without an enclosure, e.g. videos that were still encoding.
+// Retry fragments without an enclosure.
 add_action('zw_10mins', function () {
     $batch_size = (int) get_option('posts_per_rss');
     $page = (int) get_option('zw_fragment_enclosure_page', 1);

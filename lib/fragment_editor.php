@@ -1,16 +1,15 @@
 <?php
 
 /**
- * The Bunny Media panel of the fragment editor (assets/fragment-panel.jsx). A video upload goes
- * from the browser straight to Bunny Stream over TUS, so the file passes neither PHP nor
- * Cloudflare's request size limit, and the API key stays here: the browser only gets a
- * signature for the one video it uploads.
+ * Bunny Media panel of the fragment editor.
+ *
+ * Videos upload from the browser to Bunny Stream with a signed ticket; the API key stays on the server.
  */
 
 use Streekomroep\BunnyClient;
 use Streekomroep\VideoRenderer;
 
-// The panel needs the block editor, also where the Classic Editor plugin is active.
+// Fragments always use the block editor.
 add_filter('use_block_editor_for_post', fn (bool $use, WP_Post $post) => $use || $post->post_type === 'fragment', 101, 2);
 
 add_action('enqueue_block_editor_assets', function () {
@@ -45,7 +44,7 @@ add_action('rest_api_init', function () {
     ]);
 });
 
-/** Creates the video in the fragments library and returns its signed upload. */
+/** Creates a Bunny video and returns its signed upload. */
 function zw_fragment_start_upload(WP_REST_Request $request): array|WP_Error
 {
     $credentials = BunnyClient::getCredentials(ZW_BUNNY_LIBRARY_FRAGMENTS);
@@ -54,7 +53,7 @@ function zw_fragment_start_upload(WP_REST_Request $request): array|WP_Error
     return $upload ?? new WP_Error('zw_bunny_create', 'Bunny kon de video niet aanmaken. Controleer de Bunny-instellingen voor fragmenten.', ['status' => 502]);
 }
 
-/** Tells the panel whether Bunny can play the video behind a link yet, with what to preview once it can. */
+/** Returns the state of a linked Bunny video, with preview sources once it is ready. */
 function zw_fragment_video_state(WP_REST_Request $request): array
 {
     $video = VideoRenderer::resolveVideo($request['url']);

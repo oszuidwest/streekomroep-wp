@@ -71,10 +71,7 @@ class BunnyClient
         return is_object($video) ? $video : null;
     }
 
-    /**
-     * Creates an empty video and signs its upload to Bunny's TUS endpoint for a day, so the
-     * browser can send the file without the API key. Returns null when Bunny refuses.
-     */
+    /** Creates a video and signs its TUS upload for 24 hours. Returns null on failure. */
     public function createUpload(string $title): ?array
     {
         $response = $this->request('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos', ['title' => $title]);
