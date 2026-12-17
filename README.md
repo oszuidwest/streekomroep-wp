@@ -27,7 +27,7 @@ To work on the theme outside Docker:
 ```bash
 composer install
 npm install
-npm run build:videojs
+npm run build
 npm run watch:tailwind
 ```
 
@@ -39,7 +39,7 @@ npm install
 npm run build
 ```
 
-The last command compiles minified CSS from `assets/` into `dist/` and bundles each player in `assets/videojs/` with the pinned `@videojs/cdn` package into one module in `dist/videojs/`, so the players load from the theme instead of a CDN.
+The last command compiles minified CSS from `assets/` into `dist/` and bundles each player in `assets/videojs/` with the pinned `@videojs/cdn` package into one module in `dist/videojs/`, so the players load from the theme instead of a CDN. It also bundles the Bunny Media panel of the fragment editor into `dist/fragment-panel.js`.
 
 ### Quality checks
 
