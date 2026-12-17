@@ -26,6 +26,13 @@ class RadioBroadcast
         $this->end = $end;
     }
 
+    /** The time field has no 24:00, so an end of 00:00:00 means the midnight after $day. */
+    public static function ruleEnd(Carbon $day, string $time): Carbon
+    {
+        $end = $day->copy()->setTimeFromTimeString($time);
+        return $time === '00:00:00' ? $end->addDay() : $end;
+    }
+
     public static function sort(RadioBroadcast $lhs, RadioBroadcast $rhs)
     {
         return $lhs->start <=> $rhs->start;

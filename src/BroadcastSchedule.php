@@ -137,7 +137,7 @@ class BroadcastSchedule
                     }
 
                     $start = new Carbon($day->date)->setTimeFromTimeString($rule['fm_show_starttijd']);
-                    $end = new Carbon($day->date)->setTimeFromTimeString($rule['fm_show_eindtijd']);
+                    $end = RadioBroadcast::ruleEnd(new Carbon($day->date), $rule['fm_show_eindtijd']);
                     $day->addRadio(new RadioBroadcast($show, $start, $end));
                 }
             }
@@ -154,7 +154,7 @@ class BroadcastSchedule
                 $time = $broadcast->end;
             }
 
-            if (!$time->isEndOfDay()) {
+            if ($time->isSameDay($day->date) && !$time->isEndOfDay()) {
                 $newBroadcasts[] = new RadioBroadcast($fillerTitle, $time, $time->copy()->endOfDay());
             }
 
