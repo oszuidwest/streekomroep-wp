@@ -44,14 +44,17 @@ function zw_fragment_sync_media(int $post_id): void
         return;
     }
 
-    $enclosure ? update_post_meta($fragment->ID, 'enclosure', $enclosure) : delete_post_meta($fragment->ID, 'enclosure');
+    // Pages cached while Bunny encoded show no player yet. Another media file or duration
+    // means a video that just became playable, so those pages need a purge. The duration
+    // is a string, so an unchanged value returns false.
+    $changed = $enclosure ? update_post_meta($fragment->ID, 'enclosure', $enclosure) : delete_post_meta($fragment->ID, 'enclosure');
     if ($video) {
-        // A new duration means a video that just became playable, and pages cached while
-        // Bunny encoded show no player yet. A string, so an unchanged value returns false.
         zw_fragment_sideload_thumbnail($fragment->ID, $video->getThumbnail());
-        if (update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration())) {
-            do_action('zw_cacheman_purge_post', $fragment->ID);
-        }
+        $changed = update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration()) || $changed;
+    }
+
+    if ($changed) {
+        do_action('zw_cacheman_purge_post', $fragment->ID);
     }
 }
 
@@ -77,13 +80,6 @@ function zw_fragment_sideload_thumbnail(int $post_id, ?string $poster): void
 }
 
 add_action('zw_fragment_sync_media', 'zw_fragment_sync_media');
-
-// A new link needs its own duration, so the job purges once that video plays, even at the same length.
-add_action('update_postmeta', function ($meta_id, $post_id, $meta_key) {
-    if ($meta_key === 'fragment_url') {
-        delete_post_meta($post_id, 'fragment_duur');
-    }
-}, 10, 3);
 
 // Runs after REST has saved the meta of the Bunny Media panel.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post) {
