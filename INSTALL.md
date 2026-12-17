@@ -45,15 +45,15 @@ Create a page for each template:
 
 ### Settings
 
-The menu has three settings pages for administrators.
+The menu has two settings pages for administrators.
 
 Radio instellingen holds the live streams, frequencies, first day of the week, name for hours without a show, live track titles and the audio logger for listening back. The radio schedule itself comes from the radio shows.
 
-TV instellingen holds the weekly schedule and the Bunny Stream settings. Desking holds the [front page blocks](#front-page) and the placeholder for articles without a region.
+TV instellingen holds the weekly schedule and the Bunny Stream settings.
 
 ### Front page
 
-Create an empty page and choose it as the homepage under Settings > Reading. With "Your latest posts", `/page/2/` repeats the front page. Then add blocks under Desking. Without blocks the front page is empty.
+Create an empty page and choose it as the homepage under Settings > Reading. With "Your latest posts" the front page stays empty. Then open Desking in the menu: it edits that page in the block editor, which offers only the front page blocks below. Only administrators can edit the front page. Without blocks it is empty.
 
 Most blocks need something first:
 
@@ -66,8 +66,6 @@ Most blocks need something first:
 | TV gemist | [Bunny Stream](#bunny-stream), and television shows with episodes |
 | Dossiers carrousel | Dossiers with at least two articles or fragments, and their tall image |
 | Dossier | A dossier chosen in the block, with articles and both images |
-
-Meest gelezen and FM gemist have no template and show nothing.
 
 ### Bunny Stream
 

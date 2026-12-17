@@ -9,49 +9,35 @@ use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
 
 class VideoCollection
 {
-    private static ?FrontMatterParser $parser = null;
-
-    private static function getParser(): FrontMatterParser
+    /** Keeps the stored fields of an episode and adds its broadcast data from the YAML front matter. */
+    public static function prepareForStorage(object $rawVideo): object
     {
-        if (!self::$parser) {
-            self::$parser = new FrontMatterParser(new SymfonyYamlFrontMatterParser());
-        }
-        return self::$parser;
-    }
-
-    /**
-     * Pre-extracts broadcast data from one video's YAML front matter.
-     * Sets _broadcastDate (ISO 8601 string or null), _broadcastTimestamp (int or null),
-     * and _description on the object.
-     */
-    public static function preprocessOne(object $rawVideo): void
-    {
-        if (property_exists($rawVideo, '_broadcastTimestamp')) {
-            return;
-        }
-
-        $rawVideo->_broadcastDate = null;
-        $rawVideo->_broadcastTimestamp = null;
-        $rawVideo->_description = '';
+        // Fields the theme reads. Others, like view counts, would count as a change.
+        static $stored = array_flip(['guid', 'title', 'status', 'length', 'width', 'height', 'availableResolutions', 'thumbnailFileName']);
+        $video = (object) array_intersect_key((array) $rawVideo, $stored);
+        $video->_broadcastDate = null;
+        $video->_broadcastTimestamp = null;
+        $video->_description = '';
 
         $metaTags = is_array($rawVideo->metaTags ?? null) ? $rawVideo->metaTags : [];
         $description = array_find($metaTags, fn ($meta) => ($meta->property ?? null) === 'description')?->value;
 
         if (!$description) {
-            return;
+            return $video;
         }
 
         try {
-            $result = self::getParser()->parse($description);
+            static $parser = new FrontMatterParser(new SymfonyYamlFrontMatterParser());
+            $result = $parser->parse($description);
             $yaml = $result->getFrontMatter();
-            $rawVideo->_description = $result->getContent();
+            $video->_description = $result->getContent();
         } catch (InvalidFrontMatterException) {
-            $rawVideo->_description = $description;
-            return;
+            $video->_description = $description;
+            return $video;
         }
 
         if (!isset($yaml['broadcast_date'])) {
-            return;
+            return $video;
         }
 
         $broadcastDate = $yaml['broadcast_date'];
@@ -61,21 +47,13 @@ class VideoCollection
 
         try {
             $date = new DateTime($broadcastDate, wp_timezone());
-            $rawVideo->_broadcastDate = $date->format('c');
-            $rawVideo->_broadcastTimestamp = $date->getTimestamp();
+            $video->_broadcastDate = $date->format('c');
+            $video->_broadcastTimestamp = $date->getTimestamp();
         } catch (\Exception) {
             // Unparseable dates remain unavailable.
         }
-    }
 
-    /**
-     * Pre-extracts broadcast dates before cron stores raw videos in post meta.
-     */
-    public static function preprocess(array $rawVideos): void
-    {
-        foreach ($rawVideos as $rawVideo) {
-            self::preprocessOne($rawVideo);
-        }
+        return $video;
     }
 
     /**

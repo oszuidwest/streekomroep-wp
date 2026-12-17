@@ -14,7 +14,7 @@ set -e
     THEME_DIR=/var/www/html/wp-content/themes/streekomroep
     echo "Installing Composer dependencies..."
     composer install --no-dev --no-interaction --working-dir="$THEME_DIR"
-    echo "Installing npm dependencies and building CSS and Video.js..."
+    echo "Installing npm dependencies and building CSS, Video.js and the block editor script..."
     npm install --prefix "$THEME_DIR"
     npm run build --prefix "$THEME_DIR"
 

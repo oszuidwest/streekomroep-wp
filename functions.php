@@ -145,6 +145,7 @@ require_once 'lib/fragment_editor.php';
 require_once 'lib/article_feed.php';
 require_once 'lib/tinymce.php';
 require_once 'lib/dashboard.php';
+require_once 'lib/desking.php';
 
 add_filter('timber/post/classmap', function ($base) {
     $custom = [
@@ -205,15 +206,6 @@ add_action('acf/init', function () {
         'menu_slug' => 'tv-instellingen',
         'capability' => 'manage_options',
         'icon_url' => 'dashicons-format-video',
-        'redirect' => false
-    ]);
-
-    acf_add_options_page([
-        'page_title' => 'Desking',
-        'menu_title' => 'Desking',
-        'menu_slug' => 'desking',
-        'capability' => 'manage_options',
-        'icon_url' => 'dashicons-layout',
         'redirect' => false
     ]);
 });
@@ -566,7 +558,7 @@ function zw_embed($atts, $content, $shortcode_tag)
 }
 
 
-function zw_get_pages_by_template($template)
+function zw_get_pages_by_template(string|array $template)
 {
     return Timber::get_posts([
         'post_type' => 'page',
@@ -581,11 +573,7 @@ function zw_get_pages_by_template($template)
 
 function zw_get_page_by_template($template)
 {
-    foreach (zw_get_pages_by_template($template) as $page) {
-        return $page;
-    }
-
-    return null;
+    return zw_get_pages_by_template($template)[0] ?? null;
 }
 
 // Show the highest fragment IDs first in the ACF selector.
@@ -629,9 +617,33 @@ add_action('acf/save_post', function ($post_id) {
 });
 
 // Invalidate catch-up data when a TV show changes.
-add_action('save_post_tv', function () {
-    \Streekomroep\TvGemistCache::invalidate();
-});
+add_action('save_post_tv', \Streekomroep\TvGemistCache::invalidate(...));
+
+/** Purges the TV and FM guides and players. ZW Cacheman is optional. */
+function zw_purge_schedule_pages(): void
+{
+    if (!has_action('zw_cacheman_purge_post')) {
+        return;
+    }
+
+    foreach (zw_get_pages_by_template(['wp-page-tv-guide.php', 'wp-page-tv-player.php', 'wp-page-fm-guide.php', 'wp-page-fm-player.php']) as $page) {
+        do_action('zw_cacheman_purge_post', $page->ID);
+    }
+}
+
+// ZW Cacheman only purges posts, not settings pages. Purge on shutdown, after any TV schedule cache reset.
+add_action('acf/options_page/save', function ($post_id, $menu_slug) {
+    if (in_array($menu_slug, ['tv-instellingen', 'radio-instellingen'], true)) {
+        add_action('shutdown', 'zw_purge_schedule_pages', 20);
+    }
+}, 10, 2);
+
+// Guides and players show data of published shows.
+add_action('wp_after_insert_post', function (int $post_id, WP_Post $post, bool $update, ?WP_Post $post_before) {
+    if (in_array($post->post_type, ['tv', 'fm'], true) && in_array('publish', [$post->post_status, $post_before?->post_status], true)) {
+        zw_purge_schedule_pages();
+    }
+}, 10, 4);
 
 // ACF stores tv_week subfields as separate options.
 foreach (['added_option', 'updated_option', 'deleted_option'] as $zw_option_hook) {
@@ -659,26 +671,20 @@ function zw_project_cron()
 
     $client = new \Streekomroep\BunnyClient($credentials);
 
-    $changed = false;
     foreach ($shows as $show) {
         $collectionId = $show->meta('tv_show_gemist_locatie');
-        if (empty($collectionId)) {
-            $changed = update_post_meta($show->ID, ZW_TV_META_VIDEOS, []) !== false || $changed;
+        try {
+            $videos = empty($collectionId) ? [] : array_map(\Streekomroep\VideoCollection::prepareForStorage(...), $client->fetchCollection($collectionId));
+        } catch (Exception $e) {
+            error_log($e);
             continue;
         }
 
-        try {
-            $videos = $client->fetchCollection($collectionId);
-            \Streekomroep\VideoCollection::preprocess($videos);
-            $changed = update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false || $changed;
-        } catch (Exception $e) {
-            error_log($e);
+        // Only a change resets the catch-up data and purges the show page, front page and TV archive. ZW Cacheman is optional.
+        if (update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false) {
+            \Streekomroep\TvGemistCache::invalidate();
+            do_action('zw_cacheman_purge_post', $show->ID);
         }
-    }
-
-    // Invalidate only when the sync changes stored video data.
-    if ($changed) {
-        \Streekomroep\TvGemistCache::invalidate();
     }
 }
 

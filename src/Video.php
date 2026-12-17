@@ -12,10 +12,6 @@ class Video
     public const int STATUS_UPLOAD_FAILED = 6;
     private ?DateTimeImmutable $broadcastDate = null;
 
-    /**
-     * Expects preprocessed _broadcastDate and _description properties.
-     * Use VideoCollection::preprocessOne() before constructing.
-     */
     public function __construct(private readonly BunnyCredentials $credentials, private readonly object $data)
     {
         if (isset($this->data->_broadcastDate)) {

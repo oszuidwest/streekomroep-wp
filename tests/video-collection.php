@@ -39,7 +39,7 @@ $cases = [
 
 $failures = [];
 foreach ($cases as $name => [$video, $expected]) {
-    VideoCollection::preprocessOne($video);
+    $video = VideoCollection::prepareForStorage($video);
     if ($video->_description !== $expected || $video->_broadcastTimestamp !== null) {
         $failures[] = sprintf('%s: expected description %s without timestamp, got %s with timestamp %s', $name, json_encode($expected), json_encode($video->_description), json_encode($video->_broadcastTimestamp));
     }
@@ -105,6 +105,12 @@ if ($duplicate?->getDuration() !== 0) {
 
 if (VideoCollection::findVideo(10, 'missing') !== null || VideoCollection::forTvShow(11) !== []) {
     $failures[] = 'lookup: expected no episode for an unknown GUID or non-array meta';
+}
+
+$read = ['guid', 'title', 'status', 'length', 'width', 'height', 'availableResolutions', 'thumbnailFileName'];
+$stored = array_keys((array) VideoCollection::prepareForStorage((object) (array_fill_keys($read, 1) + ['views' => 7, 'totalWatchTime' => 9, 'metaTags' => null])));
+if ($stored !== [...$read, '_broadcastDate', '_broadcastTimestamp', '_description']) {
+    $failures[] = 'stored fields: got ' . json_encode($stored);
 }
 
 if ($post_meta_reads !== 2) {
