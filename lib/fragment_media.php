@@ -88,7 +88,6 @@ add_action('zw_fragment_sync_media', 'zw_fragment_sync_media');
 // Runs after REST has saved the meta of the Bunny Media panel.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post) {
     if ($post->post_type === 'fragment') {
-        delete_post_meta($post_id, 'enclosure');
         wp_schedule_single_event(time(), 'zw_fragment_sync_media', [$post_id]);
     }
 }, 10, 2);

@@ -18,7 +18,7 @@ add_action('enqueue_block_editor_assets', function () {
         wp_enqueue_script(
             'zw-fragment-panel',
             get_theme_file_uri('dist/fragment-panel.js'),
-            ['wp-api-fetch', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-plugins'],
+            ['wp-api-fetch', 'wp-components', 'wp-core-data', 'wp-data', 'wp-editor', 'wp-element', 'wp-plugins'],
             wp_get_theme()->get('Version'),
             true
         );
@@ -48,7 +48,7 @@ add_action('rest_api_init', function () {
 function zw_fragment_start_upload(WP_REST_Request $request): array|WP_Error
 {
     $credentials = BunnyClient::getCredentials((int) get_field('bunny_cdn_library_id_fragmenten', 'option'));
-    $title = sanitize_text_field($request['title']);
+    $title = sanitize_text_field($request['title']) ?: 'Fragment';
     $videoId = $credentials?->apiKey ? (new BunnyClient($credentials))->createVideo($title) : null;
     if (!$videoId) {
         return new WP_Error('zw_bunny_create', 'Bunny kon de video niet aanmaken. Controleer de Bunny-instellingen voor fragmenten.', ['status' => 502]);

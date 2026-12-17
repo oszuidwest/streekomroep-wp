@@ -37,18 +37,20 @@ function uploadToBunny(file, ticket, onProgress) {
 }
 
 function FragmentPanel() {
-    const { postId, title, meta } = useSelect((select) => ({
+    const { postId, title, meta, opened, canUpload } = useSelect((select) => ({
         postId: select(editorStore).getCurrentPostId(),
         title: select(editorStore).getEditedPostAttribute('title'),
         meta: select(editorStore).getEditedPostAttribute('meta'),
+        opened: select(editorStore).isEditorPanelOpened(PANEL),
+        canUpload: select('core').canUser('create', { kind: 'root', name: 'media' }),
     }));
     const { editPost, lockPostSaving, unlockPostSaving, toggleEditorPanelOpened } = useDispatch(editorStore);
-    const opened = useSelect((select) => select(editorStore).isEditorPanelOpened(PANEL));
     const [progress, setProgress] = useState(null);
     const [error, setError] = useState('');
     const [state, setState] = useState('');
     const type = meta?.fragment_type;
     const url = meta?.fragment_url ?? '';
+    const uploading = progress !== null;
     const setMeta = (key, value) => editPost({ meta: { [key]: value } });
 
     // The panel holds what a fragment is about, so it opens with the editor.
@@ -61,13 +63,17 @@ function FragmentPanel() {
     // Ask WordPress whether Bunny can play the linked video, again every 10 seconds while it encodes.
     useEffect(() => {
         setState('');
-        if (type !== 'Video' || !url || progress !== null) {
+        if (type !== 'Video' || !url || uploading) {
             return;
         }
 
         let timer;
+        let current = true;
         const check = () => apiFetch({ path: `/streekomroep/v1/fragments/${postId}/video?url=${encodeURIComponent(url)}` })
             .then((response) => {
+                if (!current) {
+                    return;
+                }
                 setState(response.state);
                 if (response.state === 'processing') {
                     timer = setTimeout(check, 10000);
@@ -75,8 +81,11 @@ function FragmentPanel() {
             })
             .catch(() => {});
         timer = setTimeout(check, 500);
-        return () => clearTimeout(timer);
-    }, [postId, type, url, progress]);
+        return () => {
+            current = false;
+            clearTimeout(timer);
+        };
+    }, [postId, type, url, uploading]);
 
     const upload = async (file) => {
         setError('');
@@ -87,7 +96,7 @@ function FragmentPanel() {
             const ticket = await apiFetch({
                 path: `/streekomroep/v1/fragments/${postId}/upload`,
                 method: 'POST',
-                data: { title: title || file.name },
+                data: { title: title.trim() || file.name },
             });
             await uploadToBunny(file, ticket, setProgress);
             setMeta('fragment_url', ticket.url);
@@ -105,6 +114,7 @@ function FragmentPanel() {
                 <RadioControl
                     label="Soort"
                     selected={type}
+                    disabled={uploading}
                     options={[{ label: 'Video', value: 'Video' }, { label: 'Audio', value: 'Audio' }]}
                     onChange={(value) => setMeta('fragment_type', value)}
                 />
@@ -114,10 +124,10 @@ function FragmentPanel() {
                     type="url"
                     label={type === 'Audio' ? 'Link naar het mp3-bestand' : 'Bunny-link (Direct Play URL)'}
                     value={url}
-                    disabled={progress !== null}
+                    disabled={uploading}
                     onChange={(value) => setMeta('fragment_url', value)}
                 />
-                {type === 'Video' && (progress === null ? (
+                {type === 'Video' && canUpload && (!uploading ? (
                     <FormFileUpload
                         __next40pxDefaultSize
                         variant="secondary"
