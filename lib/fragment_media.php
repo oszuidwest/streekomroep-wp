@@ -33,15 +33,7 @@ function zw_fragment_sync_media(int $post_id): void
         }
     }
 
-    // Skip if the URL changed meanwhile.
-    wp_cache_delete($fragment->ID, 'post_meta');
-    if ($source_url !== get_post_meta($fragment->ID, 'fragment_url', true)) {
-        return;
-    }
-
-    // Pages cached while Bunny encoded have no player yet, so purge when the duration or enclosure changes.
-    // A string, so update_post_meta() returns false when unchanged.
-    $changed = $video && update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration());
+    $thumbnail_id = 0;
     if ($video?->getThumbnail() && !get_post_thumbnail_id($fragment->ID)) {
         // Not loaded outside wp-admin.
         require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -51,9 +43,21 @@ function zw_fragment_sync_media(int $post_id): void
         $thumbnail_id = media_sideload_image($video->getThumbnail(), $fragment->ID, null, 'id');
         if (is_wp_error($thumbnail_id)) {
             error_log('Error uploading file: ' . $thumbnail_id->get_error_message());
-        } else {
-            set_post_thumbnail($fragment->ID, $thumbnail_id);
+            $thumbnail_id = 0;
         }
+    }
+
+    // Write nothing if an editor changed the URL during the slow calls above.
+    wp_cache_delete($fragment->ID, 'post_meta');
+    if ($source_url !== get_post_meta($fragment->ID, 'fragment_url', true)) {
+        return;
+    }
+
+    // Pages cached while Bunny encoded have no player yet, so purge when the duration or enclosure changes.
+    // A string, so update_post_meta() returns false when unchanged.
+    $changed = $video && update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration());
+    if ($thumbnail_id) {
+        set_post_thumbnail($fragment->ID, $thumbnail_id);
     }
 
     // Enclosure last: the retry skips fragments that have one.
