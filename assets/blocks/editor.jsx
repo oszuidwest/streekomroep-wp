@@ -134,11 +134,13 @@ function summary( attributes, dossiers ) {
 function Edit( { name, attributes, setAttributes } ) {
 	const { heading, dossier, count, offset, dedupe } = attributes;
 	const dossiers =
-		useEntityRecords( 'taxonomy', 'dossier', {
-			per_page: -1,
-			orderby: 'name',
-			_fields: 'id,name',
-		} ).records ?? [];
+		useEntityRecords(
+			'taxonomy',
+			'dossier',
+			{ per_page: -1, orderby: 'name', _fields: 'id,name' },
+			{ enabled: dossier !== undefined }
+		).records ?? [];
+	const { title, attributes: schema } = getBlockType( name );
 	const Sketch = SKETCHES[ name ];
 	const set = ( key ) => ( value ) => setAttributes( { [ key ]: value } );
 
@@ -181,8 +183,8 @@ function Edit( { name, attributes, setAttributes } ) {
 							<RangeControl
 								__next40pxDefaultSize
 								label="Aantal"
-								min={ 1 }
-								max={ 24 }
+								min={ schema.count.minimum }
+								max={ schema.count.maximum }
 								value={ count }
 								onChange={ set( 'count' ) }
 							/>
@@ -192,8 +194,8 @@ function Edit( { name, attributes, setAttributes } ) {
 								__next40pxDefaultSize
 								label="Sla over"
 								help="Zoveel nieuwste artikelen overslaan, bijvoorbeeld omdat een blok erboven ze al laat zien."
-								min={ 0 }
-								max={ 24 }
+								min={ schema.offset.minimum }
+								max={ schema.offset.maximum }
 								value={ offset }
 								onChange={ set( 'offset' ) }
 							/>
@@ -210,7 +212,7 @@ function Edit( { name, attributes, setAttributes } ) {
 			) }
 			<div { ...useBlockProps( { className: 'zw-sketch' } ) }>
 				<div className="zw-sketch__label">
-					<strong>{ getBlockType( name )?.title }</strong>
+					<strong>{ title }</strong>
 					<span className="zw-sketch__summary">
 						{ summary( attributes, dossiers ) }
 					</span>

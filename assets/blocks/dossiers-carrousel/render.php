@@ -2,11 +2,11 @@
 
 $terms = Timber\Timber::get_terms([
     'taxonomy' => 'dossier',
-    'hide_empty' => true,
+    'hide_empty' => false,
 ]);
 
-$minCount = 2;
-$terms = array_filter($terms, fn ($term) => $term->count >= $minCount);
+$parents = wp_list_pluck($terms, 'parent', 'id');
+$terms = array_filter($terms, fn ($term) => $term->count >= 2);
 
 // Order dossiers without loading their individual posts.
 global $wpdb;
@@ -27,13 +27,6 @@ foreach ($rows as $row) {
 }
 
 // Include child-term publications when ordering parent dossiers.
-$parents = get_terms([
-    'taxonomy' => 'dossier',
-    'hide_empty' => false,
-    'fields' => 'id=>parent',
-]);
-$parents = is_wp_error($parents) ? [] : $parents;
-
 foreach (array_keys($latestByTerm) as $termId) {
     $latest = $latestByTerm[$termId];
     $parent = (int) ($parents[$termId] ?? 0);

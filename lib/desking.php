@@ -1,10 +1,6 @@
 <?php
 
-/*
- * Desking: the front page is the static front page's content, built from the
- * theme's own blocks. Only administrators may edit it, as with the old Desking
- * options page.
- */
+// Desking: the static front page is built from the theme's own blocks, and only administrators may edit it.
 
 // One folder per block in assets/blocks, with its block.json and render.php.
 add_action('init', function (): void {
