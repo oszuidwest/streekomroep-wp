@@ -64,10 +64,10 @@ class BunnyClient
         return is_object($video) ? $video : null;
     }
 
-    /** Creates a video and signs its TUS upload for 24 hours. Returns null on failure. */
+    /** Creates a video in this year's collection and signs its TUS upload for 24 hours. Returns null on failure. */
     public function createUpload(string $title): ?array
     {
-        $response = $this->request('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos', ['title' => $title]);
+        $response = $this->request('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos', array_filter(['title' => $title, 'collectionId' => $this->yearCollection()]));
         $videoId = json_decode(wp_remote_retrieve_body($response))->guid ?? null;
         if (wp_remote_retrieve_response_code($response) !== 200 || !is_string($videoId)) {
             error_log('Bunny refused to create a video: ' . (is_wp_error($response) ? $response->get_error_message() : wp_remote_retrieve_body($response)));
@@ -85,6 +85,20 @@ class BunnyClient
             'title' => $title,
             'url' => 'https://player.mediadelivery.net/play/' . $this->credentials->libraryId . '/' . $videoId,
         ];
+    }
+
+    /** Returns the ID of the collection named after the current year, as editors file fragments, and creates it when missing. */
+    private function yearCollection(): ?string
+    {
+        $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/collections';
+        $year = wp_date('Y');
+        $response = $this->request($url . '?search=' . $year);
+        if (wp_remote_retrieve_response_code($response) !== 200) {
+            return null;
+        }
+
+        $collection = array_find(json_decode(wp_remote_retrieve_body($response))->items ?? [], fn ($collection) => $collection->name === $year);
+        return ($collection ?? json_decode(wp_remote_retrieve_body($this->request($url, ['name' => $year]))))->guid ?? null;
     }
 
     public function fetchCollection(string $collectionId): array
