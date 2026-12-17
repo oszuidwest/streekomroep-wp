@@ -57,3 +57,17 @@ add_action('rest_api_init', function () {
         ],
     ]);
 });
+
+// A replaced fragment video moves to the Prullenbak collection in Bunny. Only the fragment library: TV gemist reads the show collections.
+add_action('update_postmeta', function (int $meta_id, int $post_id, string $meta_key) {
+    $id = $meta_key === 'fragment_url' ? BunnyClient::parseUrl(trim((string) get_post_meta($post_id, $meta_key, true))) : null;
+    if ($id && $id->libraryId == BunnyClient::getCredentials('fragmenten')?->libraryId) {
+        wp_schedule_single_event(time(), 'zw_fragment_trash_video', [$id->videoId]);
+    }
+}, 10, 3);
+
+add_action('zw_fragment_trash_video', function (string $videoId) {
+    if ($credentials = BunnyClient::getCredentials('fragmenten')) {
+        (new BunnyClient($credentials))->trash($videoId);
+    }
+});
