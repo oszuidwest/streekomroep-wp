@@ -9,8 +9,6 @@ class Fragment extends Post
     public const string TYPE_VIDEO = 'Video';
     public const string TYPE_AUDIO = 'Audio';
 
-    private Video|false|null $video = null;
-
     /**
      * Renders the player and enqueues Video.js for it, so call it before wp_head.
      */
@@ -52,10 +50,10 @@ class Fragment extends Post
         return $this->raw_meta('fragment_type') === self::TYPE_AUDIO ? ($this->raw_meta('fragment_url') ?: null) : null;
     }
 
-    /** Returns the Bunny video once it is playable. Asks the Bunny API at most once per instance. */
+    /** Returns the Bunny video once it is playable. */
     public function getVideo(): ?Video
     {
-        $this->video ??= ($this->raw_meta('fragment_type') === self::TYPE_VIDEO ? VideoRenderer::resolveVideo((string) $this->raw_meta('fragment_url')) : null) ?? false;
-        return $this->video && $this->video->isAvailable() ? $this->video : null;
+        $video = $this->raw_meta('fragment_type') === self::TYPE_VIDEO ? VideoRenderer::resolveVideo((string) $this->raw_meta('fragment_url')) : null;
+        return $video?->isAvailable() ? $video : null;
     }
 }
