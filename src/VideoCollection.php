@@ -9,13 +9,12 @@ use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
 
 class VideoCollection
 {
-    /** Fields the theme reads. Others, like view counts, would count as a change. */
-    private const array STORED_FIELDS = ['guid', 'title', 'status', 'length', 'width', 'height', 'availableResolutions', 'thumbnailFileName'];
-
     /** Keeps the stored fields of an episode and adds its broadcast data from the YAML front matter. */
     public static function prepareForStorage(object $rawVideo): object
     {
-        $video = (object) array_intersect_key((array) $rawVideo, array_flip(self::STORED_FIELDS));
+        // Fields the theme reads. Others, like view counts, would count as a change.
+        static $stored = array_flip(['guid', 'title', 'status', 'length', 'width', 'height', 'availableResolutions', 'thumbnailFileName']);
+        $video = (object) array_intersect_key((array) $rawVideo, $stored);
         $video->_broadcastDate = null;
         $video->_broadcastTimestamp = null;
         $video->_description = '';
