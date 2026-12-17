@@ -679,8 +679,7 @@ function zw_project_cron()
         \Streekomroep\TvGemistCache::invalidate();
     }
 
-    // The show page and front page list the episodes, and the TV archive is sorted by the latest one.
-    // ZW Cacheman 1.10.0+ purges them; without it nothing happens.
+    // Purge changed shows; ZW Cacheman is optional.
     foreach ($changed as $show_id) {
         do_action('zw_cacheman_purge_post', $show_id);
     }
