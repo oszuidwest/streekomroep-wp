@@ -71,13 +71,15 @@ Most blocks need something first:
 
 Television episodes and video fragments are hosted on [Bunny Stream](https://bunny.net/stream/). Audio fragments link to an MP3 file. Fill in the hostname, library ID and API key of both libraries under TV instellingen, and the ID of the Bunny collection on each television show. WP-Cron looks for new episodes every ten minutes.
 
+Fragments are edited in the Bunny Media panel of the block editor, also when the Classic Editor plugin is active. Editors who may upload files can upload a video there: the browser sends it straight to the fragments library, so use that library's own API key, not the read-only one. Turn on MP4 Fallback in that library, because feeds carry the MP4 file. WP-Cron adds the duration, the featured image and the feed enclosure once Bunny has encoded the video.
+
 ### imgproxy
 
 The theme can resize images with [imgproxy](https://imgproxy.net/). Fill in `imgproxy_key`, `imgproxy_salt` and `imgproxy_url` under Settings > Media. If one is empty, Timber resizes the images.
 
 ## Optional plugins
 
-- [Classic Editor](https://wordpress.org/plugins/classic-editor/). On save, the theme limits content without blocks to the HTML in `lib/input_sanitizer.php`. Content with blocks is saved as is.
+- [Classic Editor](https://wordpress.org/plugins/classic-editor/). Fragments still open in the block editor. On save, the theme limits content without blocks to the HTML in `lib/input_sanitizer.php`. Content with blocks is saved as is.
 - [Co-Authors Plus](https://wordpress.org/plugins/co-authors-plus/) adds multi-author bylines and guest-author profiles.
 - [Contact Form 7](https://wordpress.org/plugins/contact-form-7/). The theme styles its forms.
 - [Disable Comments](https://wordpress.org/plugins/disable-comments/). The theme has no comment templates.

@@ -95,7 +95,7 @@ class VideoCollection
      */
     public static function forTvShow(int $postId): array
     {
-        $credentials = BunnyClient::getCredentials(ZW_BUNNY_LIBRARY_TV);
+        $credentials = BunnyClient::getCredentials('tv');
         if (!$credentials) {
             return [];
         }

@@ -14,19 +14,7 @@ class Fragment extends Post
      */
     public function getEmbed(?string $posterUrl = null)
     {
-        $url = $this->meta('fragment_url', ['format_value' => false]);
-        if (!$url) {
-            return null;
-        }
-
-        $type = $this->meta('fragment_type');
-        if ($type === self::TYPE_VIDEO) {
-            $embed = VideoRenderer::renderFromUrl($url, $posterUrl);
-            if ($embed) {
-                zw_require_videojs();
-                return $embed;
-            }
-        } elseif ($type === self::TYPE_AUDIO) {
+        if ($url = $this->getAudioUrl()) {
             zw_require_videojs('audio');
             return Timber::compile('partial/player-audio-fragment.twig', [
                 'src' => $url,
@@ -34,7 +22,13 @@ class Fragment extends Post
             ]);
         }
 
-        return null;
+        $video = $this->getVideo();
+        if (!$video) {
+            return null;
+        }
+
+        zw_require_videojs();
+        return VideoRenderer::renderPlayer($video, $posterUrl);
     }
 
     /**
@@ -44,17 +38,22 @@ class Fragment extends Post
      */
     public function getSources(): array
     {
-        $url = $this->meta('fragment_url', ['format_value' => false]);
-        if (!$url) {
-            return [];
-        }
-
-        $type = $this->meta('fragment_type');
-        if ($type === self::TYPE_AUDIO) {
+        if ($url = $this->getAudioUrl()) {
             return [['type' => 'audio/mpeg', 'src' => $url]];
         }
 
-        $video = $type === self::TYPE_VIDEO ? VideoRenderer::resolveVideo($url) : null;
-        return $video?->isAvailable() ? $video->getSources() : [];
+        return $this->getVideo()?->getSources() ?? [];
+    }
+
+    public function getAudioUrl(): ?string
+    {
+        return $this->raw_meta('fragment_type') === self::TYPE_AUDIO ? ($this->raw_meta('fragment_url') ?: null) : null;
+    }
+
+    /** Returns the Bunny video once it is playable. */
+    public function getVideo(): ?Video
+    {
+        $video = $this->raw_meta('fragment_type') === self::TYPE_VIDEO ? VideoRenderer::resolveVideo((string) $this->raw_meta('fragment_url')) : null;
+        return $video?->isAvailable() ? $video : null;
     }
 }

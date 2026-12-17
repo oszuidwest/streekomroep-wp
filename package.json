@@ -4,11 +4,11 @@
   "type": "module",
   "description": "WordPress theme for Streekomroep ZuidWest",
   "scripts": {
-    "build": "npm run build:tailwind && npm run build:videojs && npm run build:blocks",
+    "build": "npm run build:tailwind && npm run build:videojs && npm run build:editor",
     "watch:tailwind": "tailwindcss -i assets/style.css -o dist/style.css --watch & tailwindcss -i assets/editor.css -o dist/editor.css --watch",
     "build:tailwind": "tailwindcss -i assets/style.css -o dist/style.css --minify && tailwindcss -i assets/editor.css -o dist/editor.css --minify",
     "build:videojs": "esbuild assets/videojs/video.js assets/videojs/live-video.js assets/videojs/audio.js --bundle --splitting --format=esm --minify --outdir=dist/videojs --chunk-names=chunks/[name]-[hash] --log-level=warning",
-    "build:blocks": "esbuild assets/blocks/editor.jsx --bundle --minify --jsx-factory=wp.element.createElement --jsx-fragment=wp.element.Fragment --outfile=dist/blocks/editor.js --log-level=warning"
+    "build:editor": "esbuild assets/blocks/editor.jsx assets/fragment-panel.jsx --bundle --minify --jsx-factory=wp.element.createElement --jsx-fragment=wp.element.Fragment --outbase=assets --outdir=dist --log-level=warning"
   },
   "license": "MPL-2.0",
   "dependencies": {
@@ -16,7 +16,8 @@
     "@tailwindcss/typography": "^0.5.20",
     "@videojs/cdn": "10.9.0",
     "esbuild": "^0.28.2",
-    "tailwindcss": "^4.3.0"
+    "tailwindcss": "^4.3.0",
+    "tus-js-client": "^4.3.1"
   },
   "overrides": {
     "postcss-selector-parser": "^6.1.5"

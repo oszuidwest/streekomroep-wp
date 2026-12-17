@@ -38,3 +38,15 @@ $args = [
     'rewrite'               => ['slug' => 'video'],
 ];
 register_post_type('fragment', $args);
+
+// Edited in the Bunny Media panel (lib/fragment_editor.php).
+// Duration is not in REST, so the editor cannot overwrite the synced value.
+$fragment_meta = ['type' => 'string', 'single' => true, 'revisions_enabled' => true];
+register_post_meta('fragment', 'fragment_type', $fragment_meta + [
+    'default' => \Streekomroep\Fragment::TYPE_VIDEO,
+    'show_in_rest' => ['schema' => ['enum' => [\Streekomroep\Fragment::TYPE_VIDEO, \Streekomroep\Fragment::TYPE_AUDIO]]],
+]);
+register_post_meta('fragment', 'fragment_url', $fragment_meta + [
+    'show_in_rest' => ['schema' => ['format' => 'uri']],
+    'sanitize_callback' => 'zw_normalize_bunny_url',
+]);

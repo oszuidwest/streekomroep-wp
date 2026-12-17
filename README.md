@@ -28,7 +28,7 @@ To work on the theme outside Docker:
 composer install
 npm install
 npm run build:videojs
-npm run build:blocks
+npm run build:editor
 npm run watch:tailwind
 ```
 
@@ -40,7 +40,7 @@ npm install
 npm run build
 ```
 
-The last command compiles minified CSS from `assets/` into `dist/` and bundles each player in `assets/videojs/` with the pinned `@videojs/cdn` package into one module in `dist/videojs/`, so the players load from the theme instead of a CDN. It also bundles the front page blocks' editor script from `assets/blocks/` into `dist/blocks/`.
+The last command compiles minified CSS from `assets/` into `dist/` and bundles each player in `assets/videojs/` with the pinned `@videojs/cdn` package into one module in `dist/videojs/`, so the players load from the theme instead of a CDN. It also bundles the editor scripts: the front page blocks from `assets/blocks/` into `dist/blocks/`, and the Bunny Media panel of the fragment editor into `dist/fragment-panel.js`.
 
 ### Quality checks
 
@@ -79,7 +79,7 @@ These plugins work with the theme:
 - [NLPO Dashboard API](https://github.com/oszuidwest/nlpo-dashboard-api) provides article and traffic data to the NLPO audience dashboard.
 - [TekstTV](https://github.com/oszuidwest/teksttv-wp-plugin) manages Tekst TV slides and provides the JSON feed for the playout application.
 - [TekstTV Extensions](https://github.com/oszuidwest/teksttv-wp-extensions) adds radio and television schedule ticker messages from this theme to TekstTV.
-- [ZuidWest Cache Manager](https://github.com/oszuidwest/zw-cacheman) purges and warms the Cloudflare cache when content changes.
+- [ZuidWest Cache Manager](https://github.com/oszuidwest/zw-cacheman) purges and warms the Cloudflare cache when content changes. From 1.10.0 it also purges a fragment and its linked articles once the Bunny video plays.
 - [ZuidWest GR 2026](https://github.com/oszuidwest/zw-gr26-wp) adds pages for the 2026 municipal elections to the website and app.
 - [ZuidWest Knabbel](https://github.com/oszuidwest/zw-knabbel-wp) sends WordPress posts to the Babbel API for radio news.
 - [ZuidWest Liveblog](https://github.com/oszuidwest/zw-liveblog) embeds 24LiveBlog liveblogs and adds structured data.

@@ -18,31 +18,24 @@ class BunnyClient
     {
     }
 
-    public static function getCredentials(int $libraryId): ?BunnyCredentials
+    /** Looks up a library by its ID, or by name ('tv' or 'fragmenten'). */
+    public static function getCredentials(int|string $library): ?BunnyCredentials
     {
-        if (array_key_exists($libraryId, self::$credentialsCache)) {
-            return self::$credentialsCache[$libraryId];
+        if (array_key_exists($library, self::$credentialsCache)) {
+            return self::$credentialsCache[$library];
         }
 
-        $fields = null;
-        if ($libraryId === ZW_BUNNY_LIBRARY_TV || $libraryId == get_field(self::LIBRARY_FIELDS['tv'][0], 'option')) {
-            $fields = self::LIBRARY_FIELDS['tv'];
-        } elseif ($libraryId == get_field(self::LIBRARY_FIELDS['fragmenten'][0], 'option')) {
-            $fields = self::LIBRARY_FIELDS['fragmenten'];
-        }
-
+        $fields = match (true) {
+            is_int($library) => array_find(self::LIBRARY_FIELDS, fn ($fields) => $library == get_field($fields[0], 'option')),
+            default => self::LIBRARY_FIELDS[$library] ?? null,
+        };
         if (!$fields) {
-            self::$credentialsCache[$libraryId] = null;
-            return null;
+            return self::$credentialsCache[$library] = null;
         }
 
         [$id, $hostname, $apiKey] = array_map(fn ($field) => get_field($field, 'option'), $fields);
         // Stored videos play without the API key; only requests to Bunny need it.
-        $credentials = $id && $hostname ? new BunnyCredentials($id, $hostname, (string) $apiKey) : null;
-
-        self::$credentialsCache[$libraryId] = $credentials;
-
-        return $credentials;
+        return self::$credentialsCache[$library] = $id && $hostname ? new BunnyCredentials($id, $hostname, (string) $apiKey) : null;
     }
 
     public static function parseUrl(string $url): ?BunnyVideoId
@@ -56,12 +49,8 @@ class BunnyClient
 
     public function fetchVideo(BunnyVideoId $id): ?object
     {
-        $response = $this->apiGet('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId);
-        if ($response instanceof WP_Error) {
-            return null;
-        }
-
-        if ($response['response']['code'] !== 200) {
+        $response = $this->request('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId);
+        if (wp_remote_retrieve_response_code($response) !== 200) {
             return null;
         }
 
@@ -73,6 +62,50 @@ class BunnyClient
         }
 
         return is_object($video) ? $video : null;
+    }
+
+    /** Creates a video in this year's collection and signs its TUS upload for 24 hours. Returns null on failure. */
+    public function createUpload(string $title): ?array
+    {
+        $response = $this->request('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos', array_filter(['title' => $title, 'collectionId' => $this->collection(wp_date('Y'))]));
+        $videoId = json_decode(wp_remote_retrieve_body($response))->guid ?? null;
+        if (wp_remote_retrieve_response_code($response) !== 200 || !is_string($videoId)) {
+            error_log('Bunny refused to create a video: ' . (is_wp_error($response) ? $response->get_error_message() : wp_remote_retrieve_body($response)));
+            return null;
+        }
+
+        $expire = time() + DAY_IN_SECONDS;
+        return [
+            'headers' => [
+                'LibraryId' => (string) $this->credentials->libraryId,
+                'VideoId' => $videoId,
+                'AuthorizationExpire' => (string) $expire,
+                'AuthorizationSignature' => hash('sha256', $this->credentials->libraryId . $this->credentials->apiKey . $expire . $videoId),
+            ],
+            'title' => $title,
+            'url' => 'https://player.mediadelivery.net/play/' . $this->credentials->libraryId . '/' . $videoId,
+        ];
+    }
+
+    /** Moves a video to the Prullenbak collection, for cleanup by hand. It keeps playing. */
+    public function trash(string $videoId): void
+    {
+        if ($collectionId = $this->collection('Prullenbak')) {
+            $this->request('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos/' . $videoId, ['collectionId' => $collectionId]);
+        }
+    }
+
+    /** Returns the ID of the collection with this name, and creates it when missing. Editors file fragments by year. */
+    private function collection(string $name): ?string
+    {
+        $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/collections';
+        $response = $this->request($url . '?search=' . rawurlencode($name));
+        if (wp_remote_retrieve_response_code($response) !== 200) {
+            return null;
+        }
+
+        $collection = array_find(json_decode(wp_remote_retrieve_body($response))->items ?? [], fn ($collection) => $collection->name === $name);
+        return ($collection ?? json_decode(wp_remote_retrieve_body($this->request($url, ['name' => $name]))))->guid ?? null;
     }
 
     public function fetchCollection(string $collectionId): array
@@ -87,7 +120,7 @@ class BunnyClient
         $data = [];
         while (true) {
             $query['page'] = $page;
-            $response = $this->apiGet($url . '?' . build_query($query));
+            $response = $this->request($url . '?' . build_query($query));
             if ($response instanceof WP_Error) {
                 throw new Exception($response->get_error_message());
             }
@@ -117,17 +150,17 @@ class BunnyClient
         return $data;
     }
 
-    /**
-     * @return array|WP_Error
-     */
-    private function apiGet(string $url)
+    private function request(string $url, ?array $json = null): array|WP_Error
     {
-        return wp_remote_get($url, [
+        return wp_remote_request($url, [
+            'method' => $json === null ? 'GET' : 'POST',
             'timeout' => 30,
             'headers' => [
                 'AccessKey' => $this->credentials->apiKey,
                 'accept' => 'application/json',
-            ]
+                'content-type' => 'application/json',
+            ],
+            'body' => $json === null ? null : wp_json_encode($json),
         ]);
     }
 }

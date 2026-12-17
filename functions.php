@@ -4,7 +4,6 @@
 use Timber\Timber;
 
 const ZW_TV_META_VIDEOS = 'bunny_data';
-const ZW_BUNNY_LIBRARY_TV = -1;
 
 // Composer's platform check would fatal every request, wp-admin included, so bail out first.
 // Keep this file parseable on PHP < 8.4 for this guard to run.
@@ -44,7 +43,6 @@ if (!class_exists('Yoast\WP\SEO\Main')) {
 
 
 add_filter('pre_oembed_result', fn ($default, $url) => \Streekomroep\VideoRenderer::renderFromUrl($url) ?: $default, 10, 2);
-add_filter('acf/update_value/name=fragment_url', 'zw_normalize_bunny_url');
 add_filter('content_save_pre', 'zw_normalize_bunny_url');
 
 function zw_normalize_bunny_url($value)
@@ -135,15 +133,14 @@ function zw_fm_shows_in_broadcast_order(array $shows): array
     return array_column($keyed, 2);
 }
 
-require 'fragment-thumbnail.php';
-
 Timber::$dirname = ['templates'];
 
 require_once 'lib/content_images.php';
 require_once 'lib/input_sanitizer.php';
 require_once 'lib/push_adapter.php';
 require_once 'lib/search.php';
-require_once 'lib/fragment_feed.php';
+require_once 'lib/fragment_media.php';
+require_once 'lib/fragment_editor.php';
 require_once 'lib/article_feed.php';
 require_once 'lib/tinymce.php';
 require_once 'lib/dashboard.php';
@@ -269,6 +266,7 @@ function zw_rest_api_init()
         'posts',
         [
             'get_callback' => fn ($post_arr) => array_column(fragment_get_posts($post_arr['id'])->to_array(), 'id'),
+            'schema' => ['context' => ['view', 'embed']],
         ]
     );
 
@@ -276,7 +274,7 @@ function zw_rest_api_init()
         'fragment',
         'fragment_type',
         [
-            'get_callback' => fn ($post_arr) => strtolower((string) get_field('fragment_type', $post_arr['id'])),
+            'get_callback' => fn ($post_arr) => strtolower(get_post_meta($post_arr['id'], 'fragment_type', true)),
         ]
     );
 
@@ -285,6 +283,8 @@ function zw_rest_api_init()
         'sources',
         [
             'get_callback' => fn ($post_arr) => Timber::get_post($post_arr['id'])->getSources(),
+            // Not in edit context, to avoid a redundant Bunny lookup; the panel uses its own route.
+            'schema' => ['context' => ['view', 'embed']],
         ]
     );
 
@@ -664,7 +664,7 @@ function zw_project_cron()
         'nopaging' => true,
     ]);
 
-    $credentials = \Streekomroep\BunnyClient::getCredentials(ZW_BUNNY_LIBRARY_TV);
+    $credentials = \Streekomroep\BunnyClient::getCredentials('tv');
     if (!$credentials) {
         return;
     }
@@ -700,13 +700,9 @@ function fragment_get_posts($fragmentID)
     return Timber::get_posts([
         'post_type' => 'post',
         'ignore_sticky_posts' => true,
-        'meta_query' => [
-            [
-                'key' => 'post_gekoppeld_fragment',
-                'value' => '"' . $fragmentID . '"', // Match a complete ID in the serialized ACF value.
-                'compare' => 'LIKE'
-            ]
-        ]
+        'meta_key' => 'post_gekoppeld_fragment',
+        'meta_value' => '"' . $fragmentID . '"', // Match a complete ID in the serialized ACF value.
+        'meta_compare' => 'LIKE',
     ]);
 }
 

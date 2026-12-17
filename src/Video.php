@@ -8,6 +8,8 @@ use Exception;
 class Video
 {
     public const int STATUS_FINISHED = 4;
+    public const int STATUS_ERROR = 5;
+    public const int STATUS_UPLOAD_FAILED = 6;
     private ?DateTimeImmutable $broadcastDate = null;
 
     public function __construct(private readonly BunnyCredentials $credentials, private readonly object $data)
@@ -54,6 +56,11 @@ class Video
     public function isAvailable()
     {
         return $this->data->status === self::STATUS_FINISHED;
+    }
+
+    public function hasFailed(): bool
+    {
+        return in_array($this->data->status, [self::STATUS_ERROR, self::STATUS_UPLOAD_FAILED], true);
     }
 
     public function getBroadcastDate()
