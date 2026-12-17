@@ -67,13 +67,15 @@ add_action('update_postmeta', function (int $meta_id, int $post_id, string $meta
 
     $id = BunnyClient::parseUrl(trim((string) get_post_meta($post_id, $meta_key, true)));
     // The old iframe link and the new player link of one video share its ID.
-    if ($id && $id->libraryId == BunnyClient::getCredentials('fragmenten')?->libraryId && $id->videoId !== BunnyClient::parseUrl(trim((string) $url))?->videoId) {
+    if ($id && $id->libraryId === BunnyClient::getCredentials('fragmenten')?->libraryId && $id->videoId !== BunnyClient::parseUrl(trim((string) $url))?->videoId) {
         wp_schedule_single_event(time(), 'zw_fragment_trash_video', [$id->videoId]);
     }
 }, 10, 4);
 
 add_action('zw_fragment_trash_video', function (string $videoId) {
-    if ($credentials = BunnyClient::getCredentials('fragmenten')) {
+    // Skip a video that a fragment still uses, this one included when its save failed or was undone.
+    $used = get_posts(['post_type' => 'fragment', 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => 1, 'meta_key' => 'fragment_url', 'meta_value' => $videoId, 'meta_compare' => 'LIKE']);
+    if (!$used && $credentials = BunnyClient::getCredentials('fragmenten')) {
         (new BunnyClient($credentials))->trash($videoId);
     }
 });
