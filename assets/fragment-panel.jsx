@@ -8,7 +8,7 @@ const { useEffect, useState } = wp.element;
 const apiFetch = wp.apiFetch;
 
 const STATES = {
-    processing: 'Bunny verwerkt de video. Je kunt al publiceren: de video, de duur en de afbeelding verschijnen vanzelf zodra Bunny klaar is.',
+    processing: 'Bunny verwerkt de video. De video, de duur en de uitgelichte afbeelding verschijnen vanzelf zodra Bunny klaar is. Wil je eerder publiceren? Kies dan zelf een uitgelichte afbeelding.',
     failed: 'Bunny kon deze video niet verwerken. Upload hem opnieuw.',
     unknown: 'De videostatus is niet beschikbaar. Controleer de Bunny-link of probeer het later opnieuw.',
 };
