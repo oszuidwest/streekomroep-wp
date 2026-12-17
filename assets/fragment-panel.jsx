@@ -152,7 +152,7 @@ function FragmentPanel() {
                         onChange={(value) => setMeta('fragment_url', value)}
                     />
                 ) : (
-                    <Button variant="link" onClick={() => setShowLink(true)}>
+                    <Button variant="link" disabled={uploading} onClick={() => setShowLink(true)}>
                         {url ? 'Bunny-link bekijken of wijzigen' : 'Of plak een Bunny-link'}
                     </Button>
                 )}

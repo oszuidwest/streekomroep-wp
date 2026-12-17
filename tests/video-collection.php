@@ -48,11 +48,12 @@ foreach ($cases as $name => [$video, $expected]) {
 }
 
 // ID 0 matches an empty library ID. Each case needs its own ID, because lookups are cached.
-foreach ([[0, null, 'https://f', false], [2, 2, null, false], [3, 3, 'https://f', true], [ZW_BUNNY_LIBRARY_FRAGMENTS, 4, 'https://f', true]] as [$libraryId, $savedId, $hostname, $expected]) {
+foreach ([[0, null, 'https://f', null], [2, 2, null, null], [3, 3, 'https://f', 3], [ZW_BUNNY_LIBRARY_FRAGMENTS, 4, 'https://f', 4]] as [$libraryId, $savedId, $hostname, $expected]) {
     $settings['bunny_cdn_library_id_fragmenten'] = $savedId;
     $settings['bunny_cdn_hostname_fragmenten'] = $hostname;
-    if ((BunnyClient::getCredentials($libraryId) !== null) !== $expected) {
-        $failures[] = sprintf('library %d: expected credentials %s', $libraryId, json_encode($expected));
+    $actual = BunnyClient::getCredentials($libraryId)?->libraryId;
+    if ($actual !== $expected) {
+        $failures[] = sprintf('library %d: expected ID %s, got %s', $libraryId, json_encode($expected), json_encode($actual));
     }
 }
 
