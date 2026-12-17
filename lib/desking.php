@@ -27,10 +27,6 @@ function zw_prime_front_page_caches(array $block): void
         $attachments[] = get_post_thumbnail_id($post->ID);
     }
 
-    foreach (array_merge($block['videos'] ?? [], $block['shows'] ?? []) as $item) {
-        $attachments[] = get_post_thumbnail_id($item['show']->ID);
-    }
-
     // Use raw term meta to avoid eager ACF image hydration.
     foreach ($block['terms'] ?? [] as $term) {
         $attachments[] = get_term_meta($term->id, 'dossier_afbeelding_hoog', true);

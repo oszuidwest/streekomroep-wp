@@ -145,10 +145,7 @@
 }
 
 .zw-sketch__fragments {
-	display: flex;
-	gap: 8px;
 	margin-top: 16px;
-	overflow: hidden;
 }
 
 .zw-sketch__fragments > * {

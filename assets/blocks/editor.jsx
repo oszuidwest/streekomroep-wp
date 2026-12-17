@@ -80,7 +80,7 @@ const SKETCHES = {
 				lines={ 3 }
 				className="zw-sketch__grid zw-sketch__fragment"
 			/>
-			<div className="zw-sketch__fragments">
+			<div className="zw-sketch__row zw-sketch__fragments">
 				{ times( 4, ( i ) => (
 					<Tile key={ i } lines={ 1 } className="zw-sketch__fragment" />
 				) ) }

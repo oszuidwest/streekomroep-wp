@@ -63,7 +63,7 @@ Use `composer lint:fix` to fix supported PHP and Twig formatting issues. Verify 
 | `src/` | PSR-4 classes in the `Streekomroep\` namespace |
 | `lib/` | WordPress hooks, post types, taxonomies and integrations |
 | `templates/` | Twig views |
-| `assets/` / `dist/` | Tailwind sources and generated CSS |
+| `assets/` / `dist/` | Sources for Tailwind, Video.js and the front page blocks, and their build output |
 | `static/` | Browser-side JavaScript |
 | `icons/` | SVG icons |
 | `streekomroep-acf-json/` | Version-controlled SCF/ACF field groups |

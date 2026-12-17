@@ -5,7 +5,7 @@
 	"title": "Dossiers carrousel",
 	"category": "theme",
 	"icon": "layout",
-	"description": "Alle dossiers met minstens twee artikelen, het meest recente eerst.",
+	"description": "Dossiers met minstens twee artikelen of fragmenten, die met het nieuwste artikel eerst.",
 	"supports": {
 		"html": false,
 		"className": false,
