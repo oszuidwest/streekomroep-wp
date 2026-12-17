@@ -57,11 +57,7 @@ class BunnyClient
     public function fetchVideo(BunnyVideoId $id): ?object
     {
         $response = $this->request('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId);
-        if ($response instanceof WP_Error) {
-            return null;
-        }
-
-        if ($response['response']['code'] !== 200) {
+        if (wp_remote_retrieve_response_code($response) !== 200) {
             return null;
         }
 
