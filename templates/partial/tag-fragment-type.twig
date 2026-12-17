@@ -1,7 +1,7 @@
 {% import 'partial/badge.twig' as badge %}
 
-{% if post.getType() == 'Video' %}
+{% if post.raw_meta('fragment_type') == 'Video' %}
     {{ badge.render('Video', 'blauw') }}
-{% elseif post.getType() == 'Audio' %}
+{% elseif post.raw_meta('fragment_type') == 'Audio' %}
     {{ badge.render('Audio', 'roze') }}
 {% endif %}

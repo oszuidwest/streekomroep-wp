@@ -16,8 +16,7 @@ class Fragment extends Post
      */
     public function getEmbed(?string $posterUrl = null)
     {
-        $url = $this->getUrl();
-        if ($url && $this->getType() === self::TYPE_AUDIO) {
+        if ($url = $this->getAudioUrl()) {
             zw_require_videojs('audio');
             return Timber::compile('partial/player-audio-fragment.twig', [
                 'src' => $url,
@@ -41,28 +40,22 @@ class Fragment extends Post
      */
     public function getSources(): array
     {
-        $url = $this->getUrl();
-        if ($url && $this->getType() === self::TYPE_AUDIO) {
+        if ($url = $this->getAudioUrl()) {
             return [['type' => 'audio/mpeg', 'src' => $url]];
         }
 
         return $this->getVideo()?->getSources() ?? [];
     }
 
-    public function getType(): string
+    public function getAudioUrl(): ?string
     {
-        return (string) $this->raw_meta('fragment_type');
-    }
-
-    public function getUrl(): string
-    {
-        return (string) $this->raw_meta('fragment_url');
+        return $this->raw_meta('fragment_type') === self::TYPE_AUDIO ? ($this->raw_meta('fragment_url') ?: null) : null;
     }
 
     /** Returns the Bunny video once it is playable. */
     public function getVideo(): ?Video
     {
-        $this->video ??= ($this->getType() === self::TYPE_VIDEO ? VideoRenderer::resolveVideo($this->getUrl()) : null) ?? false;
+        $this->video ??= ($this->raw_meta('fragment_type') === self::TYPE_VIDEO ? VideoRenderer::resolveVideo((string) $this->raw_meta('fragment_url')) : null) ?? false;
         return $this->video && $this->video->isAvailable() ? $this->video : null;
     }
 }

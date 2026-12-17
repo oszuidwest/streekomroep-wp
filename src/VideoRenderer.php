@@ -72,20 +72,13 @@ class VideoRenderer
         return new Video($credentials, $rawVideo);
     }
 
-    /**
-     * Fetches a Bunny video and renders its player.
-     *
-     * @param string      $url
-     * @param string|null $posterUrl Optional poster override forwarded to renderPlayer().
-     * @return string|false Player HTML or false if unavailable
-     */
-    public static function renderFromUrl(string $url, ?string $posterUrl = null): string|false
+    public static function renderFromUrl(string $url): string|false
     {
         $video = self::resolveVideo($url);
         if (!$video || !$video->isAvailable()) {
             return false;
         }
 
-        return self::renderPlayer($video, $posterUrl);
+        return self::renderPlayer($video);
     }
 }

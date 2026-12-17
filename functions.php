@@ -4,8 +4,6 @@
 use Timber\Timber;
 
 const ZW_TV_META_VIDEOS = 'bunny_data';
-const ZW_BUNNY_LIBRARY_TV = -1;
-const ZW_BUNNY_LIBRARY_FRAGMENTS = -2;
 
 // Composer's platform check would fatal every request, wp-admin included, so bail out first.
 // Keep this file parseable on PHP < 8.4 for this guard to run.
@@ -654,7 +652,7 @@ function zw_project_cron()
         'nopaging' => true,
     ]);
 
-    $credentials = \Streekomroep\BunnyClient::getCredentials(ZW_BUNNY_LIBRARY_TV);
+    $credentials = \Streekomroep\BunnyClient::getCredentials('tv');
     if (!$credentials) {
         return;
     }
@@ -696,13 +694,9 @@ function fragment_get_posts($fragmentID)
     return Timber::get_posts([
         'post_type' => 'post',
         'ignore_sticky_posts' => true,
-        'meta_query' => [
-            [
-                'key' => 'post_gekoppeld_fragment',
-                'value' => '"' . $fragmentID . '"', // Match a complete ID in the serialized ACF value.
-                'compare' => 'LIKE'
-            ]
-        ]
+        'meta_key' => 'post_gekoppeld_fragment',
+        'meta_value' => '"' . $fragmentID . '"', // Match a complete ID in the serialized ACF value.
+        'meta_compare' => 'LIKE',
     ]);
 }
 

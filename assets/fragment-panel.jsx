@@ -13,7 +13,6 @@ const STATES = {
     unknown: 'De videostatus is niet beschikbaar. Controleer de Bunny-link of probeer het later opnieuw.',
 };
 const LOCK = 'zw-fragment-upload';
-const PANEL = 'zw-fragment/zw-fragment';
 
 function uploadToBunny(file, ticket, onProgress) {
     return new Promise((resolve, reject) => {
@@ -22,12 +21,7 @@ function uploadToBunny(file, ticket, onProgress) {
             retryDelays: [0, 3000, 10000, 30000, 60000],
             // The signature is valid for this video only.
             storeFingerprintForResuming: false,
-            headers: {
-                AuthorizationSignature: ticket.signature,
-                AuthorizationExpire: String(ticket.expire),
-                VideoId: ticket.videoId,
-                LibraryId: String(ticket.libraryId),
-            },
+            headers: ticket.headers,
             metadata: { filetype: file.type, title: ticket.title },
             onProgress: (sent, total) => onProgress(Math.floor((sent / total) * 100)),
             onSuccess: resolve,
@@ -37,14 +31,13 @@ function uploadToBunny(file, ticket, onProgress) {
 }
 
 function FragmentPanel() {
-    const { postId, title, meta, opened, canUpload } = useSelect((select) => ({
+    const { postId, title, meta, canUpload } = useSelect((select) => ({
         postId: select(editorStore).getCurrentPostId(),
         title: select(editorStore).getEditedPostAttribute('title'),
         meta: select(editorStore).getEditedPostAttribute('meta'),
-        opened: select(editorStore).isEditorPanelOpened(PANEL),
         canUpload: select('core').canUser('create', { kind: 'postType', name: 'attachment' }),
     }), []);
-    const { editPost, lockPostSaving, unlockPostSaving, toggleEditorPanelOpened } = useDispatch(editorStore);
+    const { editPost, lockPostSaving, unlockPostSaving } = useDispatch(editorStore);
     const [progress, setProgress] = useState(null);
     const [error, setError] = useState('');
     const [video, setVideo] = useState({});
@@ -52,16 +45,10 @@ function FragmentPanel() {
     const type = meta?.fragment_type;
     const url = meta?.fragment_url ?? '';
     const uploading = progress !== null;
+    const path = `/streekomroep/v1/fragments/${postId}/video`;
     // Editors who can upload see the link field on request.
     const linkVisible = type === 'Audio' || !canUpload || showLink;
     const setMeta = (key, value) => editPost({ meta: { [key]: value } });
-
-    // Open the panel by default.
-    useEffect(() => {
-        if (!opened) {
-            toggleEditorPanelOpened(PANEL);
-        }
-    }, []);
 
     // Poll the video state every 10 seconds while Bunny encodes.
     useEffect(() => {
@@ -70,25 +57,21 @@ function FragmentPanel() {
             return;
         }
 
-        let timer;
-        let current = true;
-        const check = () => apiFetch({ path: `/streekomroep/v1/fragments/${postId}/video?url=${encodeURIComponent(url)}` })
-            .catch(() => ({ state: 'unknown' }))
-            .then((response) => {
-                if (!current) {
-                    return;
-                }
-                setVideo(response);
-                if (response.state === 'processing') {
-                    timer = setTimeout(check, 10000);
-                }
-            });
-        timer = setTimeout(check, 500);
+        let timer = setTimeout(async function check() {
+            const response = await apiFetch({ path: `${path}?url=${encodeURIComponent(url)}` }).catch(() => ({ state: 'unknown' }));
+            if (timer === null) {
+                return;
+            }
+            setVideo(response);
+            if (response.state === 'processing') {
+                timer = setTimeout(check, 10000);
+            }
+        }, 500);
         return () => {
-            current = false;
             clearTimeout(timer);
+            timer = null;
         };
-    }, [postId, type, url, uploading]);
+    }, [path, type, url, uploading]);
 
     const upload = async (file) => {
         setError('');
@@ -97,7 +80,7 @@ function FragmentPanel() {
         lockPostSaving(LOCK);
         try {
             const ticket = await apiFetch({
-                path: `/streekomroep/v1/fragments/${postId}/video`,
+                path,
                 method: 'POST',
                 data: { title: title.trim() || file.name },
             });

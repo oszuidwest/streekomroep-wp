@@ -18,31 +18,24 @@ class BunnyClient
     {
     }
 
-    public static function getCredentials(int $libraryId): ?BunnyCredentials
+    /** Looks up a library by its ID, or by name ('tv' or 'fragmenten'). */
+    public static function getCredentials(int|string $library): ?BunnyCredentials
     {
-        if (array_key_exists($libraryId, self::$credentialsCache)) {
-            return self::$credentialsCache[$libraryId];
+        if (array_key_exists($library, self::$credentialsCache)) {
+            return self::$credentialsCache[$library];
         }
 
-        $fields = null;
-        if ($libraryId === ZW_BUNNY_LIBRARY_TV || $libraryId == get_field(self::LIBRARY_FIELDS['tv'][0], 'option')) {
-            $fields = self::LIBRARY_FIELDS['tv'];
-        } elseif ($libraryId === ZW_BUNNY_LIBRARY_FRAGMENTS || $libraryId == get_field(self::LIBRARY_FIELDS['fragmenten'][0], 'option')) {
-            $fields = self::LIBRARY_FIELDS['fragmenten'];
-        }
-
+        $fields = match (true) {
+            is_int($library) => array_find(self::LIBRARY_FIELDS, fn ($fields) => $library == get_field($fields[0], 'option')),
+            default => self::LIBRARY_FIELDS[$library] ?? null,
+        };
         if (!$fields) {
-            self::$credentialsCache[$libraryId] = null;
-            return null;
+            return self::$credentialsCache[$library] = null;
         }
 
         [$id, $hostname, $apiKey] = array_map(fn ($field) => get_field($field, 'option'), $fields);
         // Stored videos play without the API key; only requests to Bunny need it.
-        $credentials = $id && $hostname ? new BunnyCredentials($id, $hostname, (string) $apiKey) : null;
-
-        self::$credentialsCache[$libraryId] = $credentials;
-
-        return $credentials;
+        return self::$credentialsCache[$library] = $id && $hostname ? new BunnyCredentials($id, $hostname, (string) $apiKey) : null;
     }
 
     public static function parseUrl(string $url): ?BunnyVideoId
@@ -83,11 +76,13 @@ class BunnyClient
 
         $expire = time() + DAY_IN_SECONDS;
         return [
-            'libraryId' => $this->credentials->libraryId,
-            'videoId' => $videoId,
+            'headers' => [
+                'LibraryId' => (string) $this->credentials->libraryId,
+                'VideoId' => $videoId,
+                'AuthorizationExpire' => (string) $expire,
+                'AuthorizationSignature' => hash('sha256', $this->credentials->libraryId . $this->credentials->apiKey . $expire . $videoId),
+            ],
             'title' => $title,
-            'expire' => $expire,
-            'signature' => hash('sha256', $this->credentials->libraryId . $this->credentials->apiKey . $expire . $videoId),
             'url' => 'https://player.mediadelivery.net/play/' . $this->credentials->libraryId . '/' . $videoId,
         ];
     }

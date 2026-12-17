@@ -7,8 +7,6 @@
 require __DIR__ . '/../vendor/autoload.php';
 
 const ZW_TV_META_VIDEOS = 'bunny_data';
-const ZW_BUNNY_LIBRARY_TV = -1;
-const ZW_BUNNY_LIBRARY_FRAGMENTS = -2;
 
 $settings = ['bunny_cdn_library_id' => 1, 'bunny_cdn_hostname' => 'https://cdn', 'bunny_cdn_api_key' => 'key'];
 $post_meta = [];
@@ -48,7 +46,7 @@ foreach ($cases as $name => [$video, $expected]) {
 }
 
 // ID 0 matches an empty library ID. Each case needs its own ID, because lookups are cached.
-foreach ([[0, null, 'https://f', null], [2, 2, null, null], [3, 3, 'https://f', 3], [ZW_BUNNY_LIBRARY_FRAGMENTS, 4, 'https://f', 4]] as [$libraryId, $savedId, $hostname, $expected]) {
+foreach ([[0, null, 'https://f', null], [2, 2, null, null], [3, 3, 'https://f', 3], ['fragmenten', 4, 'https://f', 4]] as [$libraryId, $savedId, $hostname, $expected]) {
     $settings['bunny_cdn_library_id_fragmenten'] = $savedId;
     $settings['bunny_cdn_hostname_fragmenten'] = $hostname;
     $actual = BunnyClient::getCredentials($libraryId)?->libraryId;

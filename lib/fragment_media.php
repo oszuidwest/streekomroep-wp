@@ -14,23 +14,22 @@ function zw_fragment_sync_media(int $post_id): void
         return;
     }
 
-    $source_url = $fragment->getUrl();
+    $source_url = $fragment->raw_meta('fragment_url');
     try {
         $video = $fragment->getVideo();
-        // Feed readers cannot play HLS.
-        $source = array_find($fragment->getSources(), fn ($source) => $source['type'] !== 'application/x-mpegURL');
+        $media_url = $video ? $video->getMP4Url() : $fragment->getAudioUrl();
     } catch (Throwable $error) {
         error_log('Failed to resolve media for fragment ' . $fragment->ID . ': ' . $error->getMessage());
         $video = null;
-        $source = null;
+        $media_url = null;
     }
 
     $enclosure = null;
-    if ($source) {
-        $response = wp_safe_remote_head($source['src'], ['timeout' => 10, 'redirection' => 5]);
+    if ($media_url) {
+        $response = wp_safe_remote_head($media_url, ['timeout' => 10, 'redirection' => 5]);
         $length = (int) wp_remote_retrieve_header($response, 'content-length');
         if (wp_remote_retrieve_response_code($response) === 200 && $length > 0) {
-            $enclosure = implode("\n", [$source['src'], $length, $source['type']]);
+            $enclosure = implode("\n", [$media_url, $length, $video ? 'video/mp4' : 'audio/mpeg']);
         }
     }
 
@@ -43,8 +42,18 @@ function zw_fragment_sync_media(int $post_id): void
     // Purge when the duration or enclosure changes, e.g. once a video plays.
     // A string, so update_post_meta() returns false when unchanged.
     $changed = $video && update_post_meta($fragment->ID, 'fragment_duur', (string) $video->getDuration());
-    if ($video) {
-        zw_fragment_sideload_thumbnail($fragment->ID, $video->getThumbnail());
+    if ($video?->getThumbnail() && !get_post_thumbnail_id($fragment->ID)) {
+        // Not loaded outside wp-admin.
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        require_once ABSPATH . 'wp-admin/includes/media.php';
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+
+        $thumbnail_id = media_sideload_image($video->getThumbnail(), $fragment->ID, null, 'id');
+        if (is_wp_error($thumbnail_id)) {
+            error_log('Error uploading file: ' . $thumbnail_id->get_error_message());
+        } else {
+            set_post_thumbnail($fragment->ID, $thumbnail_id);
+        }
     }
 
     // Enclosure last: the retry skips fragments that have one.
@@ -57,27 +66,6 @@ function zw_fragment_sync_media(int $post_id): void
             do_action('zw_cacheman_purge_post', $id);
         }
     }
-}
-
-/** Sets Bunny's thumbnail as featured image if there is none. */
-function zw_fragment_sideload_thumbnail(int $post_id, ?string $poster): void
-{
-    if (!$poster || get_post_thumbnail_id($post_id)) {
-        return;
-    }
-
-    // Not loaded outside wp-admin.
-    require_once ABSPATH . 'wp-admin/includes/file.php';
-    require_once ABSPATH . 'wp-admin/includes/media.php';
-    require_once ABSPATH . 'wp-admin/includes/image.php';
-
-    $thumbnail_id = media_sideload_image($poster, $post_id, null, 'id');
-    if ($thumbnail_id instanceof WP_Error) {
-        error_log('Error uploading file: ' . $thumbnail_id->get_error_message());
-        return;
-    }
-
-    set_post_thumbnail($post_id, $thumbnail_id);
 }
 
 add_action('zw_fragment_sync_media', 'zw_fragment_sync_media');
