@@ -659,26 +659,34 @@ function zw_project_cron()
 
     $client = new \Streekomroep\BunnyClient($credentials);
 
-    $changed = false;
+    $changed = [];
     foreach ($shows as $show) {
         $collectionId = $show->meta('tv_show_gemist_locatie');
         if (empty($collectionId)) {
-            $changed = update_post_meta($show->ID, ZW_TV_META_VIDEOS, []) !== false || $changed;
-            continue;
+            $videos = [];
+        } else {
+            try {
+                $videos = $client->fetchCollection($collectionId);
+                \Streekomroep\VideoCollection::preprocess($videos);
+            } catch (Exception $e) {
+                error_log($e);
+                continue;
+            }
         }
 
-        try {
-            $videos = $client->fetchCollection($collectionId);
-            \Streekomroep\VideoCollection::preprocess($videos);
-            $changed = update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false || $changed;
-        } catch (Exception $e) {
-            error_log($e);
+        if (update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false) {
+            $changed[] = $show->ID;
         }
     }
 
     // Invalidate only when the sync changes stored video data.
     if ($changed) {
         \Streekomroep\TvGemistCache::invalidate();
+    }
+
+    // The show page, front page and TV archive list the episodes. ZW Cacheman 1.10.0+ purges them; without it nothing happens.
+    foreach ($changed as $show_id) {
+        do_action('zw_cacheman_purge_post', $show_id);
     }
 }
 
