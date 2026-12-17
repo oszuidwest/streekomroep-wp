@@ -633,6 +633,35 @@ add_action('save_post_tv', function () {
     \Streekomroep\TvGemistCache::invalidate();
 });
 
+/** Purges the pages that use these templates. ZW Cacheman 1.10.0+ handles the action; without it nothing happens. */
+function zw_purge_pages_by_template(string ...$templates): void
+{
+    if (!has_action('zw_cacheman_purge_post')) {
+        return;
+    }
+
+    foreach ($templates as $template) {
+        foreach (zw_get_pages_by_template($template) as $page) {
+            do_action('zw_cacheman_purge_post', $page->ID);
+        }
+    }
+}
+
+// The TV schedule and the radio settings are options, so their guides and players miss the save purge.
+// Priority 20 runs after ACF has stored the values.
+add_action('acf/save_post', function ($post_id) {
+    if ($post_id === 'options') {
+        zw_purge_pages_by_template('wp-page-tv-guide.php', 'wp-page-tv-player.php', 'wp-page-fm-guide.php', 'wp-page-fm-player.php');
+    }
+}, 20);
+
+// A radio show's broadcast times fill the radio guide and player.
+add_action('wp_after_insert_post', function (int $post_id, WP_Post $post) {
+    if ($post->post_type === 'fm') {
+        zw_purge_pages_by_template('wp-page-fm-guide.php', 'wp-page-fm-player.php');
+    }
+}, 10, 2);
+
 // ACF stores tv_week subfields as separate options.
 foreach (['added_option', 'updated_option', 'deleted_option'] as $zw_option_hook) {
     add_action($zw_option_hook, function ($option) {
