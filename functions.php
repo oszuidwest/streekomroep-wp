@@ -581,11 +581,7 @@ function zw_get_pages_by_template(string|array $template)
 
 function zw_get_page_by_template($template)
 {
-    foreach (zw_get_pages_by_template($template) as $page) {
-        return $page;
-    }
-
-    return null;
+    return zw_get_pages_by_template($template)[0] ?? null;
 }
 
 // Show the highest fragment IDs first in the ACF selector.
@@ -629,39 +625,31 @@ add_action('acf/save_post', function ($post_id) {
 });
 
 // Invalidate catch-up data when a TV show changes.
-add_action('save_post_tv', function () {
-    \Streekomroep\TvGemistCache::invalidate();
-});
+add_action('save_post_tv', \Streekomroep\TvGemistCache::invalidate(...));
 
-/** Purges the pages that use these templates. ZW Cacheman is optional. */
-function zw_purge_pages_by_template(array $templates): void
+/** Purges the TV and FM guides and players. ZW Cacheman is optional. */
+function zw_purge_schedule_pages(): void
 {
     if (!has_action('zw_cacheman_purge_post')) {
         return;
     }
 
-    foreach (zw_get_pages_by_template($templates) as $page) {
+    foreach (zw_get_pages_by_template(['wp-page-tv-guide.php', 'wp-page-tv-player.php', 'wp-page-fm-guide.php', 'wp-page-fm-player.php']) as $page) {
         do_action('zw_cacheman_purge_post', $page->ID);
     }
 }
 
-const ZW_SCHEDULE_PAGES = [
-    'tv' => ['wp-page-tv-guide.php', 'wp-page-tv-player.php'],
-    'fm' => ['wp-page-fm-guide.php', 'wp-page-fm-player.php'],
-];
-
-// Options pages get no post purge. Purge on shutdown, after the TV schedule cache is reset.
+// Purge on shutdown, after the TV schedule cache is reset.
 add_action('acf/options_page/save', function ($post_id, $menu_slug) {
-    $type = ['tv-instellingen' => 'tv', 'radio-instellingen' => 'fm'][$menu_slug] ?? null;
-    if ($type) {
-        add_action('shutdown', fn () => zw_purge_pages_by_template(ZW_SCHEDULE_PAGES[$type]), 20);
+    if (in_array($menu_slug, ['tv-instellingen', 'radio-instellingen'], true)) {
+        add_action('shutdown', 'zw_purge_schedule_pages', 20);
     }
 }, 10, 2);
 
 // Guides and players list published shows.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post, bool $update, ?WP_Post $post_before) {
-    if (isset(ZW_SCHEDULE_PAGES[$post->post_type]) && in_array('publish', [$post->post_status, $post_before?->post_status], true)) {
-        zw_purge_pages_by_template(ZW_SCHEDULE_PAGES[$post->post_type]);
+    if (in_array($post->post_type, ['tv', 'fm'], true) && in_array('publish', [$post->post_status, $post_before?->post_status], true)) {
+        zw_purge_schedule_pages();
     }
 }, 10, 4);
 
