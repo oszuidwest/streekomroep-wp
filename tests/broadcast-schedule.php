@@ -54,17 +54,17 @@ namespace {
 
     $day = new BroadcastSchedule()->getToday();
     $slots = array_map(
-        fn ($broadcast) => $broadcast->getName() . ' ' . $broadcast->start->format('H:i') . '-' . $broadcast->end->format('j H:i'),
+        fn ($broadcast) => $broadcast->getName() . ' ' . $broadcast->start->format('H:i') . '-' . $broadcast->end->format('H:i j'),
         $day->radio
     );
 
-    $today = $day->date->format('j ');
-    $tomorrow = $day->date->modify('+1 day')->format('j ');
+    $today = $day->date->format('j');
+    $tomorrow = $day->date->modify('+1 day')->format('j');
     $expected = [
-        'Non-stop 00:00-' . $today . '07:00',
-        'Laat 07:00-' . $today . '09:00',
-        'Non-stop 09:00-' . $today . '22:00',
-        'Laat 22:00-' . $tomorrow . '00:00',
+        'Non-stop 00:00-07:00 ' . $today,
+        'Laat 07:00-09:00 ' . $today,
+        'Non-stop 09:00-22:00 ' . $today,
+        'Laat 22:00-00:00 ' . $tomorrow,
     ];
     if ($slots !== $expected) {
         fprintf(STDERR, "Expected %s, got %s\n", json_encode($expected), json_encode($slots));
