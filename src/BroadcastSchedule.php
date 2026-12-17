@@ -148,10 +148,11 @@ class BroadcastSchedule
             $time = new Carbon($day->date)->setTime(0, 0, 0);
             $newBroadcasts = [];
             foreach ($day->radio as $broadcast) {
-                if ($broadcast->start != $time) {
+                if ($broadcast->start > $time) {
                     $newBroadcasts[] = new RadioBroadcast($fillerTitle, $time, $broadcast->start);
                 }
-                $time = $broadcast->end;
+                // Overlapping rules must not move the cursor back. The start counts too: a rule past midnight ends before it.
+                $time = max($time, $broadcast->start, $broadcast->end);
             }
 
             if ($time->isSameDay($day->date) && !$time->isEndOfDay()) {

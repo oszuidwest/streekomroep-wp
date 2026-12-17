@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Tests FM schedule slots for a show that ends at midnight.
+ * Tests FM schedule slots for overlapping rules and a show that ends at midnight.
  *
  * Run with: composer test:broadcast-schedule
  */
@@ -45,6 +45,7 @@ namespace {
             $days = BroadcastDay::WEEKDAY_NAMES;
             return [
                 ['fm_show_dagen' => $days, 'fm_show_starttijd' => '07:00:00', 'fm_show_eindtijd' => '09:00:00'],
+                ['fm_show_dagen' => $days, 'fm_show_starttijd' => '07:00:00', 'fm_show_eindtijd' => '08:00:00'],
                 ['fm_show_dagen' => $days, 'fm_show_starttijd' => '22:00:00', 'fm_show_eindtijd' => '00:00:00'],
             ];
         }
@@ -62,6 +63,7 @@ namespace {
     $expected = [
         'Non-stop 00:00-07:00 ' . $today,
         'Laat 07:00-09:00 ' . $today,
+        'Laat 07:00-08:00 ' . $today,
         'Non-stop 09:00-22:00 ' . $today,
         'Laat 22:00-00:00 ' . $tomorrow,
     ];
