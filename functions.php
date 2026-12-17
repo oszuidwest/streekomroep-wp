@@ -647,20 +647,26 @@ function zw_purge_pages_by_template(string ...$templates): void
     }
 }
 
-// The TV schedule and the radio settings are options, so their guides and players miss the save purge.
-// Priority 20 runs after ACF has stored the values.
-add_action('acf/save_post', function ($post_id) {
-    if ($post_id === 'options') {
-        zw_purge_pages_by_template('wp-page-tv-guide.php', 'wp-page-tv-player.php', 'wp-page-fm-guide.php', 'wp-page-fm-player.php');
-    }
-}, 20);
+const ZW_SCHEDULE_PAGES = [
+    'tv' => ['wp-page-tv-guide.php', 'wp-page-tv-player.php'],
+    'fm' => ['wp-page-fm-guide.php', 'wp-page-fm-player.php'],
+];
 
-// A radio show's broadcast times fill the radio guide and player.
-add_action('wp_after_insert_post', function (int $post_id, WP_Post $post) {
-    if ($post->post_type === 'fm') {
-        zw_purge_pages_by_template('wp-page-fm-guide.php', 'wp-page-fm-player.php');
+// The TV and radio settings save as options, so their guides and players miss the save purge.
+// The purge waits for shutdown, after the TV schedule cache has been invalidated.
+add_action('acf/options_page/save', function ($post_id, $menu_slug) {
+    $type = ['tv-instellingen' => 'tv', 'radio-instellingen' => 'fm'][$menu_slug] ?? null;
+    if ($type) {
+        add_action('shutdown', fn () => zw_purge_pages_by_template(...ZW_SCHEDULE_PAGES[$type]), 20);
     }
 }, 10, 2);
+
+// The guides and players show a published show's name, link and broadcast times.
+add_action('wp_after_insert_post', function (int $post_id, WP_Post $post, bool $update, ?WP_Post $post_before) {
+    if (isset(ZW_SCHEDULE_PAGES[$post->post_type]) && in_array('publish', [$post->post_status, $post_before?->post_status], true)) {
+        zw_purge_pages_by_template(...ZW_SCHEDULE_PAGES[$post->post_type]);
+    }
+}, 10, 4);
 
 // ACF stores tv_week subfields as separate options.
 foreach (['added_option', 'updated_option', 'deleted_option'] as $zw_option_hook) {
