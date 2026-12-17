@@ -44,9 +44,9 @@ function zw_fragment_sync_media(int $post_id): void
         return;
     }
 
-    // Pages cached while Bunny encoded show no player yet. Another media file or duration
-    // means a video that just became playable, so those pages need a purge. The duration
-    // is a string, so an unchanged value returns false.
+    // Pages cached while Bunny encoded show no player yet. A video that became playable
+    // stores a new media file (its URL holds the video ID) or duration, so purge on either.
+    // The duration is a string, so an unchanged value returns false.
     $changed = $enclosure ? update_post_meta($fragment->ID, 'enclosure', $enclosure) : delete_post_meta($fragment->ID, 'enclosure');
     if ($video) {
         zw_fragment_sideload_thumbnail($fragment->ID, $video->getThumbnail());
