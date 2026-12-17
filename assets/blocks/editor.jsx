@@ -4,6 +4,7 @@ const { getBlockType, registerBlockType } = wp.blocks;
 const { PanelBody, RangeControl, SelectControl, TextControl, ToggleControl } =
 	wp.components;
 const { useEntityRecords } = wp.coreData;
+const { decodeEntities } = wp.htmlEntities;
 
 const times = ( count, render ) =>
 	Array.from( { length: count }, ( _, i ) => render( i ) );
@@ -102,7 +103,7 @@ const SKETCHES = {
 	),
 };
 
-function summary( attributes, dossiers ) {
+function summary( attributes, dossierOptions ) {
 	const { heading, dossier, count, offset, dedupe } = attributes;
 	const parts = [];
 
@@ -111,7 +112,7 @@ function summary( attributes, dossiers ) {
 	}
 	if ( dossier !== undefined ) {
 		parts.push(
-			dossiers.find( ( term ) => term.id === dossier )?.name ??
+			dossierOptions.find( ( option ) => option.value === dossier )?.label ??
 				'geen dossier gekozen'
 		);
 	}
@@ -140,13 +141,20 @@ function Edit( { name, attributes, setAttributes } ) {
 			{ per_page: -1, orderby: 'name', _fields: 'id,name' },
 			{ enabled: dossier !== undefined }
 		).records ?? [];
+	const dossierOptions = dossiers.map( ( { id, name } ) => ( {
+		value: id,
+		label: decodeEntities( name ),
+	} ) );
 	const { title, attributes: schema } = getBlockType( name );
 	const Sketch = SKETCHES[ name ];
 	const set = ( key ) => ( value ) => setAttributes( { [ key ]: value } );
+	const hasSettings = [ heading, dossier, count, offset, dedupe ].some(
+		( value ) => value !== undefined
+	);
 
 	return (
 		<>
-			{ Object.keys( attributes ).length > 0 && (
+			{ hasSettings && (
 				<InspectorControls>
 					<PanelBody title="Instellingen">
 						{ heading !== undefined && (
@@ -169,10 +177,7 @@ function Edit( { name, attributes, setAttributes } ) {
 								value={ dossier }
 								options={ [
 									{ value: 0, label: 'Kies een dossier' },
-									...dossiers.map( ( term ) => ( {
-										value: term.id,
-										label: term.name,
-									} ) ),
+									...dossierOptions,
 								] }
 								onChange={ ( id ) =>
 									setAttributes( { dossier: Number( id ) } )
@@ -214,7 +219,7 @@ function Edit( { name, attributes, setAttributes } ) {
 				<div className="zw-sketch__label">
 					<strong>{ title }</strong>
 					<span className="zw-sketch__summary">
-						{ summary( attributes, dossiers ) }
+						{ summary( attributes, dossierOptions ) }
 					</span>
 				</div>
 				<Sketch { ...attributes } />
