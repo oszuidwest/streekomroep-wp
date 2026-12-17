@@ -192,10 +192,6 @@
 		width: auto;
 	}
 
-	.zw-sketch__video {
-		display: block;
-	}
-
 	.zw-sketch__dossiers > * {
 		width: calc((100% - 24px) / 4);
 	}
@@ -211,9 +207,10 @@
 	}
 }
 
-@media (min-width: 768px) {
+/* TV gemist stacks image over text between sm and md only. */
+@media (640px <= width < 768px) {
 	.zw-sketch__video {
-		display: grid;
+		display: block;
 	}
 }
 
