@@ -51,7 +51,7 @@ foreach ([[0, null, 'https://f', null], [2, 2, null, null], [3, 3, 'https://f', 
     $settings['bunny_cdn_hostname_fragmenten'] = $hostname;
     $actual = BunnyClient::getCredentials($libraryId)?->libraryId;
     if ($actual !== $expected) {
-        $failures[] = sprintf('library %d: expected ID %s, got %s', $libraryId, json_encode($expected), json_encode($actual));
+        $failures[] = sprintf('library %s: expected ID %s, got %s', $libraryId, json_encode($expected), json_encode($actual));
     }
 }
 

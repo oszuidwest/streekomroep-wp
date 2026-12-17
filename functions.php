@@ -133,7 +133,6 @@ function zw_fm_shows_in_broadcast_order(array $shows): array
     return array_column($keyed, 2);
 }
 
-
 Timber::$dirname = ['templates'];
 
 require_once 'lib/content_images.php';
@@ -267,6 +266,7 @@ function zw_rest_api_init()
         'posts',
         [
             'get_callback' => fn ($post_arr) => array_column(fragment_get_posts($post_arr['id'])->to_array(), 'id'),
+            'schema' => ['context' => ['view', 'embed']],
         ]
     );
 

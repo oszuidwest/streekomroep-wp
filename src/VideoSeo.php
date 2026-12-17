@@ -50,7 +50,8 @@ class VideoSeo
         $thumbnail = get_the_post_thumbnail_url($fragment, 'full');
         $video->thumbnailUrl = self::socialImageUrl($thumbnail) ?? ($thumbnail ?: null);
 
-        $video->contentUrl = \Timber\Timber::get_post($id)?->getVideo()?->getMP4Url();
+        // The MP4 URL the media job confirmed, so the page asks Bunny only once.
+        $video->contentUrl = strtok((string) get_post_meta($id, 'enclosure', true), "\n") ?: null;
 
         return $video;
     }
