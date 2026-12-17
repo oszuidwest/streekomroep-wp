@@ -639,14 +639,14 @@ function zw_purge_schedule_pages(): void
     }
 }
 
-// Purge on shutdown, after the TV schedule cache is reset.
+// ZW Cacheman only purges posts, not settings pages. Purge on shutdown, after any TV schedule cache reset.
 add_action('acf/options_page/save', function ($post_id, $menu_slug) {
     if (in_array($menu_slug, ['tv-instellingen', 'radio-instellingen'], true)) {
         add_action('shutdown', 'zw_purge_schedule_pages', 20);
     }
 }, 10, 2);
 
-// Guides and players list published shows.
+// Guides and players show data of published shows.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post, bool $update, ?WP_Post $post_before) {
     if (in_array($post->post_type, ['tv', 'fm'], true) && in_array('publish', [$post->post_status, $post_before?->post_status], true)) {
         zw_purge_schedule_pages();
