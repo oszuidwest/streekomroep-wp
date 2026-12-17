@@ -18,6 +18,5 @@
 		"customClassName": false,
 		"reusable": false
 	},
-	"textdomain": "streekomroep",
 	"render": "file:./render.php"
 }
