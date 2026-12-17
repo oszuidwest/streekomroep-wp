@@ -11,6 +11,7 @@
 use Carbon\Carbon;
 use Streekomroep\BroadcastDay;
 use Streekomroep\Fragment;
+use Streekomroep\RadioBroadcast;
 use Streekomroep\VideoRenderer;
 
 $context = Timber::context();
@@ -151,10 +152,9 @@ if ($timber_post->post_type == 'fm') {
                 }
 
                 $ruleStart = $hour->copy()->setTimeFromTimeString($rule['fm_show_starttijd']);
-                $ruleEnd = $hour->copy()->setTimeFromTimeString($rule['fm_show_eindtijd']);
+                $ruleEnd = RadioBroadcast::ruleEnd($hour, $rule['fm_show_eindtijd']);
 
-
-                if (($hour->isAfter($ruleStart) || $hour->is($ruleStart)) && $hour->isBefore($ruleEnd)) {
+                if ($ruleStart <= $hour && $hour < $ruleEnd) {
                     // Store a copy because the loop cursor is a mutable Carbon instance.
                     $recordings[] = $hour->copy();
                 }
