@@ -662,15 +662,11 @@ function zw_project_cron()
     $changed = [];
     foreach ($shows as $show) {
         $collectionId = $show->meta('tv_show_gemist_locatie');
-        if (empty($collectionId)) {
-            $videos = [];
-        } else {
-            try {
-                $videos = \Streekomroep\VideoCollection::preprocess($client->fetchCollection($collectionId));
-            } catch (Exception $e) {
-                error_log($e);
-                continue;
-            }
+        try {
+            $videos = empty($collectionId) ? [] : \Streekomroep\VideoCollection::preprocess($client->fetchCollection($collectionId));
+        } catch (Exception $e) {
+            error_log($e);
+            continue;
         }
 
         if (update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false) {
