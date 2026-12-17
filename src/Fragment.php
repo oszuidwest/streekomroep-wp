@@ -14,12 +14,12 @@ class Fragment extends Post
      */
     public function getEmbed(?string $posterUrl = null)
     {
-        $url = $this->meta('fragment_url', ['format_value' => false]);
+        $url = $this->getUrl();
         if (!$url) {
             return null;
         }
 
-        $type = $this->meta('fragment_type');
+        $type = $this->getType();
         if ($type === self::TYPE_VIDEO) {
             $embed = VideoRenderer::renderFromUrl($url, $posterUrl);
             if ($embed) {
@@ -44,17 +44,28 @@ class Fragment extends Post
      */
     public function getSources(): array
     {
-        $url = $this->meta('fragment_url', ['format_value' => false]);
-        if (!$url) {
-            return [];
-        }
-
-        $type = $this->meta('fragment_type');
-        if ($type === self::TYPE_AUDIO) {
+        $url = $this->getUrl();
+        if ($url && $this->getType() === self::TYPE_AUDIO) {
             return [['type' => 'audio/mpeg', 'src' => $url]];
         }
 
-        $video = $type === self::TYPE_VIDEO ? VideoRenderer::resolveVideo($url) : null;
-        return $video?->isAvailable() ? $video->getSources() : [];
+        return $this->getVideo()?->getSources() ?? [];
+    }
+
+    public function getType(): string
+    {
+        return (string) $this->raw_meta('fragment_type');
+    }
+
+    public function getUrl(): string
+    {
+        return (string) $this->raw_meta('fragment_url');
+    }
+
+    /** Returns the Bunny video of a video fragment once it plays, at the cost of a Bunny API call. */
+    public function getVideo(): ?Video
+    {
+        $video = $this->getType() === self::TYPE_VIDEO ? VideoRenderer::resolveVideo($this->getUrl()) : null;
+        return $video?->isAvailable() ? $video : null;
     }
 }

@@ -44,7 +44,6 @@ if (!class_exists('Yoast\WP\SEO\Main')) {
 
 
 add_filter('pre_oembed_result', fn ($default, $url) => \Streekomroep\VideoRenderer::renderFromUrl($url) ?: $default, 10, 2);
-add_filter('acf/update_value/name=fragment_url', 'zw_normalize_bunny_url');
 add_filter('content_save_pre', 'zw_normalize_bunny_url');
 
 function zw_normalize_bunny_url($value)
@@ -135,7 +134,6 @@ function zw_fm_shows_in_broadcast_order(array $shows): array
     return array_column($keyed, 2);
 }
 
-require 'fragment-thumbnail.php';
 
 Timber::$dirname = ['templates'];
 
@@ -143,7 +141,8 @@ require_once 'lib/content_images.php';
 require_once 'lib/input_sanitizer.php';
 require_once 'lib/push_adapter.php';
 require_once 'lib/search.php';
-require_once 'lib/fragment_feed.php';
+require_once 'lib/fragment_media.php';
+require_once 'lib/fragment_editor.php';
 require_once 'lib/article_feed.php';
 require_once 'lib/tinymce.php';
 require_once 'lib/dashboard.php';
@@ -284,7 +283,7 @@ function zw_rest_api_init()
         'fragment',
         'fragment_type',
         [
-            'get_callback' => fn ($post_arr) => strtolower((string) get_field('fragment_type', $post_arr['id'])),
+            'get_callback' => fn ($post_arr) => strtolower(get_post_meta($post_arr['id'], 'fragment_type', true)),
         ]
     );
 

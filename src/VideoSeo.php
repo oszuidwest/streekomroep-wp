@@ -27,7 +27,7 @@ class VideoSeo
     public static function addFragmentSchema(array $pieces, $context): array
     {
         if (is_singular('fragment')) {
-            $type = get_field('fragment_type', false, false);
+            $type = get_post_meta($context->post->ID, 'fragment_type', true);
             if ($type === Fragment::TYPE_VIDEO) {
                 $video = self::getFragmentVideoData($context->post->ID);
                 $pieces[] = new VideoObject($video);
@@ -41,7 +41,7 @@ class VideoSeo
     {
         $fragment = get_post($id);
         $video = new VideoData();
-        $video->duration = (int)get_field('fragment_duur', $id, false);
+        $video->duration = (int) get_post_meta($id, 'fragment_duur', true);
         $video->name = get_the_title($fragment);
         // Plain text for the JSON-LD: fragment content is HTML or block markup.
         $video->description = zw_plain_text(wp_strip_all_tags(get_the_content(null, false, $fragment), true));
@@ -50,8 +50,8 @@ class VideoSeo
         $thumbnail = get_the_post_thumbnail_url($fragment, 'full');
         $video->thumbnailUrl = self::socialImageUrl($thumbnail) ?? ($thumbnail ?: null);
 
-        $url = get_field('fragment_url', $id, false);
-        if (is_string($url) && $url !== '') {
+        $url = get_post_meta($id, 'fragment_url', true);
+        if ($url) {
             $bunnyVideo = VideoRenderer::resolveVideo($url);
             if ($bunnyVideo) {
                 $video->contentUrl = $bunnyVideo->getMP4Url();

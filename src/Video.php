@@ -60,6 +60,12 @@ class Video
         return $this->data->status === self::STATUS_FINISHED;
     }
 
+    /** Bunny marks a video it could not encode, or whose upload broke off, with 5 or 6. */
+    public function hasFailed(): bool
+    {
+        return in_array($this->data->status, [5, 6], true);
+    }
+
     public function getBroadcastDate()
     {
         return $this->broadcastDate;

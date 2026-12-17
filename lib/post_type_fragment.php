@@ -38,3 +38,20 @@ $args = [
     'rewrite'               => ['slug' => 'video'],
 ];
 register_post_type('fragment', $args);
+
+// Edited in the fragment panel of the block editor (lib/fragment_editor.php).
+// Duration stays out of REST, so an open editor cannot overwrite what the media job wrote.
+register_post_meta('fragment', 'fragment_type', [
+    'type' => 'string',
+    'single' => true,
+    'default' => \Streekomroep\Fragment::TYPE_VIDEO,
+    'show_in_rest' => ['schema' => ['enum' => [\Streekomroep\Fragment::TYPE_VIDEO, \Streekomroep\Fragment::TYPE_AUDIO]]],
+    'revisions_enabled' => true,
+]);
+register_post_meta('fragment', 'fragment_url', [
+    'type' => 'string',
+    'single' => true,
+    'show_in_rest' => ['schema' => ['format' => 'uri']],
+    'sanitize_callback' => 'zw_normalize_bunny_url',
+    'revisions_enabled' => true,
+]);

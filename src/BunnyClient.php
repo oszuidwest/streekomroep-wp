@@ -75,6 +75,27 @@ class BunnyClient
         return is_object($video) ? $video : null;
     }
 
+    /** Creates an empty video for an upload and returns its ID, or null when Bunny refuses. */
+    public function createVideo(string $title): ?string
+    {
+        $response = wp_remote_post('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos', [
+            'timeout' => 30,
+            'headers' => [
+                'AccessKey' => $this->credentials->apiKey,
+                'accept' => 'application/json',
+                'content-type' => 'application/json',
+            ],
+            'body' => wp_json_encode(['title' => $title]),
+        ]);
+        if (wp_remote_retrieve_response_code($response) !== 200) {
+            error_log('Bunny refused to create a video: ' . (is_wp_error($response) ? $response->get_error_message() : wp_remote_retrieve_body($response)));
+            return null;
+        }
+
+        $video = json_decode(wp_remote_retrieve_body($response));
+        return is_string($video->guid ?? null) ? $video->guid : null;
+    }
+
     public function fetchCollection(string $collectionId): array
     {
         $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos';
