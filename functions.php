@@ -633,7 +633,7 @@ add_action('save_post_tv', function () {
     \Streekomroep\TvGemistCache::invalidate();
 });
 
-/** Purges the pages that use these templates. ZW Cacheman 1.10.0+ handles the action; without it nothing happens. */
+/** Purges the pages that use these templates. ZW Cacheman is optional. */
 function zw_purge_pages_by_template(array $templates): void
 {
     if (!has_action('zw_cacheman_purge_post')) {
@@ -650,8 +650,7 @@ const ZW_SCHEDULE_PAGES = [
     'fm' => ['wp-page-fm-guide.php', 'wp-page-fm-player.php'],
 ];
 
-// The TV and radio settings save as options, so their guides and players miss the save purge.
-// The purge waits for shutdown, after the TV schedule cache has been invalidated.
+// Options pages get no post purge. Purge on shutdown, after the TV schedule cache is reset.
 add_action('acf/options_page/save', function ($post_id, $menu_slug) {
     $type = ['tv-instellingen' => 'tv', 'radio-instellingen' => 'fm'][$menu_slug] ?? null;
     if ($type) {
@@ -659,7 +658,7 @@ add_action('acf/options_page/save', function ($post_id, $menu_slug) {
     }
 }, 10, 2);
 
-// The guides and players show a published show's name, link and broadcast times.
+// Guides and players list published shows.
 add_action('wp_after_insert_post', function (int $post_id, WP_Post $post, bool $update, ?WP_Post $post_before) {
     if (isset(ZW_SCHEDULE_PAGES[$post->post_type]) && in_array('publish', [$post->post_status, $post_before?->post_status], true)) {
         zw_purge_pages_by_template(ZW_SCHEDULE_PAGES[$post->post_type]);
