@@ -63,7 +63,7 @@ function zw_is_front_page_id(int $post_id): bool
 
 // The front page always opens in the block editor, even while it is still empty.
 add_filter('use_block_editor_for_post', function (bool $use, $post): bool {
-    return $post instanceof WP_Post && zw_is_front_page_id($post->ID) ? true : $use;
+    return $use || ($post instanceof WP_Post && zw_is_front_page_id($post->ID));
 }, 1001, 2);
 
 // The front page takes only Desking blocks. Other editors never load them: see the editor assets below.
