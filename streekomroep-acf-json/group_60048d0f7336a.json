@@ -20,23 +20,6 @@
             "placeholder": ""
         },
         {
-            "key": "field_600712f65e020",
-            "label": "DASH Stream",
-            "name": "tv_webplayer_dash_stream",
-            "aria-label": "",
-            "type": "url",
-            "instructions": "",
-            "required": 0,
-            "conditional_logic": 0,
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "default_value": "",
-            "placeholder": ""
-        },
-        {
             "key": "field_61c1a3725d9d1",
             "label": "Poster",
             "name": "tv_webplayer_poster",
@@ -72,5 +55,5 @@
     "active": true,
     "description": "",
     "show_in_rest": 0,
-    "modified": 1678649438
+    "modified": 1797530562
 }
