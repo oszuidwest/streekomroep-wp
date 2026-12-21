@@ -250,12 +250,7 @@ function zw_rest_api_init()
             [
                 'get_callback' => function ($term_arr, $attr, $request, $object_type) use ($acfField) {
                     $term = get_term($term_arr['id'], 'dossier');
-                    $field = get_field($acfField, $term);
-                    if ($field !== null) {
-                        return $field['url'];
-                    }
-
-                    return null;
+                    return get_field($acfField, $term)['url'] ?? null;
                 }
             ]
         );
@@ -710,7 +705,7 @@ function zw_seo_article_add_region($data, $context)
 {
     /** @var WP_Term[] $terms */
     $terms = wp_get_post_terms($context->post->ID, 'regio');
-    if (is_string($data['articleSection'])) {
+    if (is_string($data['articleSection'] ?? null)) {
         $data['articleSection'] = [$data['articleSection']];
     }
     foreach ($terms as $term) {
