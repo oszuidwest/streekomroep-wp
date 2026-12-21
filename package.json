@@ -14,7 +14,7 @@
   "dependencies": {
     "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",
-    "@videojs/cdn": "10.9.0",
+    "@videojs/cdn": "10.10.0",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.0",
     "tus-js-client": "^4.3.1"
