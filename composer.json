@@ -35,11 +35,13 @@
       "@test:fm-live",
       "@test:videojs-fallback",
       "@test:tinymce",
+      "@test:option-repeaters",
       "@test:dashboard",
       "@test:broadcast-schedule"
     ],
     "test:search": "php tests/search-deduplication.php",
     "test:tinymce": "php tests/tinymce.php",
+    "test:option-repeaters": "php tests/option-repeaters.php",
     "test:dashboard": "php tests/dashboard.php",
     "test:broadcast-schedule": "php tests/broadcast-schedule.php",
     "test:article-feed": "php tests/article-feed.php",
