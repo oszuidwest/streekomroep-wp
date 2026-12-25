@@ -67,8 +67,7 @@ class BunnyClient
         }
 
         try {
-            // Not shorter: a page that gives up has no player, and a page cache can keep that page.
-            return $this->fetchVideo($id, 10);
+            return $this->fetchVideo($id);
         } catch (Exception $exception) {
             error_log('Failed to fetch Bunny video ' . $id->videoId . ': ' . $exception->getMessage());
             return $video;
@@ -76,9 +75,10 @@ class BunnyClient
     }
 
     /** Asks Bunny for a video and updates the cache. Returns null when Bunny does not have it, throws when Bunny gives no usable answer. */
-    public function fetchVideo(BunnyVideoId $id, int $timeout = 30): ?object
+    public function fetchVideo(BunnyVideoId $id): ?object
     {
-        $response = $this->request('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId, timeout: $timeout);
+        // Not shorter: a page that gives up has no player, and a page cache can keep that page.
+        $response = $this->request('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId, timeout: 10);
         if ($response instanceof WP_Error) {
             // Without an answer, pages skip this library for a while instead of all waiting for the timeout.
             // An error status does not count: it comes quickly and can concern one video.
@@ -100,14 +100,6 @@ class BunnyClient
         }
 
         return $video;
-    }
-
-    /** Makes the next page ask Bunny again. The copy stays, for when Bunny is down. */
-    public static function expireVideo(BunnyVideoId $id): void
-    {
-        if ($cached = get_transient(self::cacheKey($id))) {
-            set_transient(self::cacheKey($id), [$cached[0], 0], MONTH_IN_SECONDS);
-        }
     }
 
     private static function cacheKey(BunnyVideoId $id): string
@@ -143,7 +135,6 @@ class BunnyClient
     {
         if ($collectionId = $this->collection('Prullenbak')) {
             $this->request('https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos/' . $videoId, ['collectionId' => $collectionId]);
-            delete_transient(self::cacheKey(new BunnyVideoId($this->credentials->libraryId, $videoId)));
         }
     }
 

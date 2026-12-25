@@ -16,7 +16,7 @@ function zw_fragment_sync_media(int $post_id): void
 
     $source_url = $fragment->raw_meta('fragment_url');
     try {
-        // Fresh, so the pages purged below find the finished video in the cache.
+        // Fresh: the copy can be a day old, and an outage must not look like a deleted video.
         $video = $fragment->getVideo(fresh: true);
         $media_url = $video ? $video->getMP4Url() : $fragment->getAudioUrl();
     } catch (Throwable $error) {
