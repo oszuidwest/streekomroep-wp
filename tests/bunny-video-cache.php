@@ -171,7 +171,7 @@ namespace {
         'outage, copy due' => [MONTH_IN_SECONDS - 1, [2 => 'timeout', 3 => 'timeout', 4 => 'timeout'], fn () => $view(2), 'changed', 1],
         'outage, next copy due' => [0, [], fn () => $view(3), 'copy', 0],
         'outage, other library' => [0, [2 => 'other'], fn () => $view(2, 2), 'other', 1],
-        'outage, panel' => [0, [], fn () => $panel(4), 'unknown', 1],
+        'outage, panel with a copy' => [0, [], fn () => $panel(3), 'unknown', 1],
         'outage, no copy' => [30, [], fn () => $view(4), null, 0],
         'after the pause' => [1, [4 => 'back'], fn () => $view(4), 'back', 1],
 
