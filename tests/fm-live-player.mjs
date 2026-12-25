@@ -687,6 +687,52 @@ test('reconnecting within the grace period keeps the current track', () => {
     assert.equal(harness.mediaSession.metadata.title, 'Testtitel');
 });
 
+// Drops the newest socket and returns the seconds until the player opens the next one.
+function dropAndTimeReconnect(harness) {
+    const {instances} = harness.FakeWebSocket;
+    const attempts = instances.length;
+    instances.at(-1).close();
+    for (let seconds = 1; seconds <= 60; seconds++) {
+        harness.advance(1000);
+        if (instances.length > attempts) {
+            return seconds;
+        }
+    }
+    return Infinity;
+}
+
+test('a server that accepts and then drops connections is retried with growing delays', () => {
+    const harness = createHarness();
+    const delays = [];
+
+    for (let attempt = 0; attempt < 7; attempt++) {
+        harness.FakeWebSocket.instances.at(-1).dispatch('open');
+        delays.push(dropAndTimeReconnect(harness));
+    }
+
+    assert.deepEqual(delays, [1, 2, 4, 8, 16, 30, 30]);
+});
+
+test('a report or a lasting quiet connection makes the next drop reconnect quickly again', () => {
+    const recoveries = [
+        (harness, socket) => socket.message({artist: 'Testartiest', title: 'Testtitel'}),
+        (harness) => harness.advance(30000)
+    ];
+
+    for (const recover of recoveries) {
+        const harness = createHarness();
+        for (let attempt = 0; attempt < 6; attempt++) {
+            dropAndTimeReconnect(harness);
+        }
+
+        const socket = harness.FakeWebSocket.instances.at(-1);
+        socket.dispatch('open');
+        recover(harness, socket);
+
+        assert.equal(dropAndTimeReconnect(harness), 1);
+    }
+});
+
 test('background playback keeps the lock screen on the WebSocket and clears it after an outage', () => {
     const harness = createHarness({withHls: false, withHlsSource: false});
     harness.button.click();

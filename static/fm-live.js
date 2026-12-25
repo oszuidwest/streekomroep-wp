@@ -131,8 +131,13 @@
             return;
         }
 
+        // Opening proves little: a proxy can accept the connection and drop it when its backend is
+        // down. Only a report, or a quiet connection that lasts, resets the backoff. The reconnect
+        // timer is free while the socket is open, and every close or suspend clears it.
         socket.addEventListener('open', function () {
-            reconnectDelay = RECONNECT_START;
+            reconnectTimer = setTimeout(function () {
+                reconnectDelay = RECONNECT_START;
+            }, RECONNECT_MAX);
         });
 
         socket.addEventListener('message', function (event) {
@@ -152,6 +157,7 @@
             }
 
             clearStaleTimer();
+            reconnectDelay = RECONNECT_START;
 
             // The server owns track expiry and delays updates to match the stream; expires_at
             // excludes that delay, so a local timer on it would flap between songs.
