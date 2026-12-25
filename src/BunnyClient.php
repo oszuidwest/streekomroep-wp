@@ -132,7 +132,7 @@ class BunnyClient
                 throw new Exception('Invalid JSON returned by the Bunny API', previous: $exception);
             }
 
-            if (!is_object($body) || !isset($body->items, $body->totalItems) || empty($body->itemsPerPage) || !is_array($body->items)) {
+            if (!is_array($body->items ?? null) || !isset($body->totalItems) || empty($body->itemsPerPage)) {
                 throw new Exception('Invalid data returned by the Bunny API');
             }
 

@@ -42,7 +42,9 @@ function zw_project_cron()
         'nopaging' => true,
     ]);
     foreach ($shows as $show) {
-        $videos = $episodes[(string) $show->meta('tv_show_gemist_locatie')] ?? [];
+        // Editors paste the ID from the address bar of Bunny, often with "&orderBy=date#noscroll" behind it.
+        $collectionId = preg_replace('/[^0-9a-f-].*/', '', (string) $show->meta('tv_show_gemist_locatie'));
+        $videos = $episodes[$collectionId] ?? [];
         // update_post_meta() compares objects by identity, so it would also write every unchanged list.
         if (serialize($videos) === (get_post_meta($show->ID)[ZW_TV_META_VIDEOS][0] ?? null)) {
             continue;

@@ -17,11 +17,10 @@ namespace Timber {
 }
 
 namespace {
-    define('ABSPATH', __DIR__ . '/../vendor/roots/wordpress-no-content/');
-    define('WPINC', 'wp-includes');
-    foreach (['compat', 'plugin', 'load', 'class-wp-error', 'functions', 'formatting', 'utf8'] as $file) {
-        require_once ABSPATH . WPINC . '/' . $file . '.php';
-    }
+    $core = __DIR__ . '/../vendor/roots/wordpress-no-content/wp-includes';
+    require_once $core . '/plugin.php';
+    require_once $core . '/class-wp-error.php';
+    require_once $core . '/formatting.php';
     require __DIR__ . '/../vendor/autoload.php';
     // A warning must fail the test, whatever display_errors is set to.
     set_error_handler(fn (int $errno, string $message) => throw new ErrorException($message, 0, $errno));
@@ -30,7 +29,7 @@ namespace {
     const MINUTE_IN_SECONDS = 60;
     const ZW_TV_META_VIDEOS = 'bunny_data';
 
-    // Shows 1 and 2 have collections a and b, show 3 has none.
+    // Shows 1 and 2 have collections a and b, pasted with something behind the ID. Show 3 has none.
     $shows = array_map(fn (int $id, string $collection) => new class ($id, $collection) {
         public function __construct(public int $ID, private string $collection)
         {
@@ -40,7 +39,7 @@ namespace {
         {
             return $this->collection;
         }
-    }, [1, 2, 3], ['a', 'b', '']);
+    }, [1, 2, 3], ['a&orderBy=date#noscroll', 'b ', '']);
 
     /** Bunny with two videos per page. $fault can change or replace an answer. */
     function wp_remote_request(string $url, array $args): mixed
@@ -75,9 +74,7 @@ namespace {
         return $database[$id] !== $old;
     }
 
-    // With an object cache, set_transient() ends up here.
-    wp_using_ext_object_cache(true);
-    function wp_cache_set(string $name, mixed $value, string $group, int $expiration): bool
+    function set_transient(string $name, mixed $value, int $expiration = 0): bool
     {
         $GLOBALS['resets'] += (int) str_starts_with($name, 'zw_tv_gemist_');
         return true;
@@ -96,6 +93,7 @@ namespace {
         'collectionId' => $video[0] === 'x' ? null : $video[0],
     ], array_filter(explode(' ', $list)));
     $serialize = fn (string $list) => serialize(array_map(Streekomroep\VideoCollection::prepareForStorage(...), $parse($list)));
+    $rows = fn (array $lists) => array_map($serialize, [1 => $lists[0], $lists[1], '']);
 
     $total = fn (int $difference) => function ($answer) use ($difference) {
         $answer->totalItems += $difference;
@@ -121,6 +119,7 @@ namespace {
         'title with a backslash' => [$current, 'a3 b2 a2 x1 b1\\', null, $current, [], 3, [2]],
         'timeout' => [$old, $full, fn () => new WP_Error('http_request_failed', 'timed out'), $old, [], 1],
         'error on the last page' => [$old, $full, $onLastPage(fn ($answer) => ['response' => ['code' => 500], 'body' => json_encode($answer)]), $old, [], 3],
+        'answer without a list of videos' => [$old, $full, fn ($answer) => (object) (['items' => null] + (array) $answer), $old, [], 1],
         'empty last page' => [$old, $full, $onLastPage(fn ($answer) => (object) (['items' => []] + (array) $answer)), $old, [], 3],
         'same page every time' => [$old, $full, fn ($answer) => (object) (['items' => $parse('a3 b2')] + (array) $answer), $old, [], 2],
         'everything empty with a total of zero' => [$current, '', null, $current, [], 1],
@@ -134,11 +133,12 @@ namespace {
     $failed = false;
     foreach ($cases as $name => $case) {
         [$before, $now, $fault, $after, $changed, $expectedRequests] = $case;
-        $database = [1 => $serialize($before[0]), $serialize($before[1]), 'a:0:{}'];
+        $database = $rows($before);
         [$library, $requests, $written, $purged, $resets] = [$parse($now), 0, [], [], 0];
         do_action('zw_10mins');
         $actual = [$database, $written, $purged, $resets, $requests];
-        if ($actual !== [[1 => $serialize($after[0]), $serialize($after[1]), 'a:0:{}'], $case[6] ?? $changed, $changed, count($changed), $expectedRequests]) {
+        $expected = [$rows($after), $case[6] ?? $changed, $changed, count($changed), $expectedRequests];
+        if ($actual !== $expected) {
             $failed = true;
             fwrite(STDERR, $name . ': got ' . json_encode($actual) . PHP_EOL);
         }
