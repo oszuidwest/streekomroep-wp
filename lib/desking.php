@@ -86,7 +86,8 @@ add_action('init', function (): void {
 });
 
 // The editor shows sketches and never reads content.rendered, so the REST controllers leave it empty for the front page.
-// Only their own call is skipped: every other caller, such as Yoast collecting the links of the page, gets the blocks.
+// Core then also skips its second render, in insert_hooked_blocks_into_rest_response(). Only the call of the controllers
+// is skipped: every other caller, such as Yoast collecting the links of the page, gets the blocks.
 add_filter('the_content', function (string $content): string {
     if (!str_contains($content, '<!-- wp:streekomroep/')) {
         return $content;
