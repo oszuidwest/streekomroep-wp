@@ -7,6 +7,8 @@ use WP_Error;
 
 class BunnyClient
 {
+    private const string PAUSE_PREFIX = 'zw_bunny_pause_';
+
     private static array $credentialsCache = [];
 
     private const array LIBRARY_FIELDS = [
@@ -47,21 +49,63 @@ class BunnyClient
         return null;
     }
 
-    public function fetchVideo(BunnyVideoId $id): ?object
+    /**
+     * Returns the details of a video for a page, also while Bunny still encodes it.
+     *
+     * Pages refresh a finished video after a day. Each attempt keeps the copy for another month, for when Bunny is down.
+     */
+    public function cachedVideo(BunnyVideoId $id): ?object
     {
-        $response = $this->request('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId);
-        if (wp_remote_retrieve_response_code($response) !== 200) {
-            return null;
+        [$video, $refreshAt] = get_transient(self::cacheKey($id)) ?: [null, 0];
+        if ($refreshAt > time() || get_transient(self::PAUSE_PREFIX . $id->libraryId)) {
+            return $video;
+        }
+
+        if ($video) {
+            // This request asks Bunny. The others use the copy for another minute, also when Bunny fails.
+            set_transient(self::cacheKey($id), [$video, time() + MINUTE_IN_SECONDS], MONTH_IN_SECONDS);
         }
 
         try {
-            $video = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
-        } catch (\JsonException $exception) {
-            error_log('Invalid JSON returned by the Bunny API: ' . $exception->getMessage());
-            return null;
+            return $this->fetchVideo($id);
+        } catch (Exception $exception) {
+            error_log('Failed to fetch Bunny video ' . $id->videoId . ': ' . $exception->getMessage());
+            return $video;
+        }
+    }
+
+    /** Asks Bunny for a video and updates the cache. Returns null when Bunny does not have it, throws when Bunny gives no usable answer. */
+    public function fetchVideo(BunnyVideoId $id): ?object
+    {
+        // Not shorter: a page that gives up has no player, and a page cache can keep that page.
+        $response = $this->request('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId, timeout: 10);
+        if ($response instanceof WP_Error) {
+            // Without an answer, pages skip this library for a while instead of all waiting for the timeout.
+            // An error status does not count, because it can concern one video.
+            set_transient(self::PAUSE_PREFIX . $id->libraryId, 1, 30);
+            throw new Exception($response->get_error_message());
         }
 
-        return is_object($video) ? $video : null;
+        $code = wp_remote_retrieve_response_code($response);
+        $video = $code === 200 ? json_decode($response['body']) : null;
+        if ($code !== 404 && !isset($video->status)) {
+            throw new Exception('Unusable answer from the Bunny API, status ' . $code);
+        }
+
+        // Only finished videos are cached, so one that Bunny still encodes shows as soon as it is ready.
+        if ($video?->status === Video::STATUS_FINISHED) {
+            $video = VideoCollection::prepareForStorage($video);
+            set_transient(self::cacheKey($id), [$video, time() + DAY_IN_SECONDS], MONTH_IN_SECONDS);
+        } else {
+            delete_transient(self::cacheKey($id));
+        }
+
+        return $video;
+    }
+
+    private static function cacheKey(BunnyVideoId $id): string
+    {
+        return 'zw_bunny_video_' . $id->libraryId . '_' . $id->videoId;
     }
 
     /** Creates a video in this year's collection and signs its TUS upload for 24 hours. Returns null on failure. */
@@ -150,11 +194,11 @@ class BunnyClient
         return $data;
     }
 
-    private function request(string $url, ?array $json = null): array|WP_Error
+    private function request(string $url, ?array $json = null, int $timeout = 30): array|WP_Error
     {
         return wp_remote_request($url, [
             'method' => $json === null ? 'GET' : 'POST',
-            'timeout' => 30,
+            'timeout' => $timeout,
             'headers' => [
                 'AccessKey' => $this->credentials->apiKey,
                 'accept' => 'application/json',

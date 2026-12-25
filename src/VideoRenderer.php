@@ -47,9 +47,11 @@ class VideoRenderer
     }
 
     /**
-     * Resolves a Bunny player URL to a Video object.
+     * Resolves a Bunny player URL to a Video object, from the cache when it can.
+     *
+     * With $fresh it always asks Bunny, and throws when Bunny gives no usable answer.
      */
-    public static function resolveVideo(string $url): ?Video
+    public static function resolveVideo(string $url, bool $fresh = false): ?Video
     {
         $id = BunnyClient::parseUrl(trim($url));
         if (!$id) {
@@ -62,7 +64,7 @@ class VideoRenderer
         }
 
         $client = new BunnyClient($credentials);
-        $rawVideo = $client->fetchVideo($id);
+        $rawVideo = $fresh ? $client->fetchVideo($id) : $client->cachedVideo($id);
         if (!$rawVideo) {
             return null;
         }

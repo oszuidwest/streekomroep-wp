@@ -50,10 +50,10 @@ class Fragment extends Post
         return $this->raw_meta('fragment_type') === self::TYPE_AUDIO ? ($this->raw_meta('fragment_url') ?: null) : null;
     }
 
-    /** Returns the Bunny video once it is playable. */
-    public function getVideo(): ?Video
+    /** Returns the Bunny video once it is playable. For $fresh, see VideoRenderer::resolveVideo(). */
+    public function getVideo(bool $fresh = false): ?Video
     {
-        $video = $this->raw_meta('fragment_type') === self::TYPE_VIDEO ? VideoRenderer::resolveVideo((string) $this->raw_meta('fragment_url')) : null;
+        $video = $this->raw_meta('fragment_type') === self::TYPE_VIDEO ? VideoRenderer::resolveVideo((string) $this->raw_meta('fragment_url'), $fresh) : null;
         return $video?->isAvailable() ? $video : null;
     }
 }

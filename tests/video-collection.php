@@ -24,24 +24,33 @@ function get_post_meta(int $id, string $key, bool $single): mixed
     return $post_meta[$id][$key] ?? '';
 }
 
+function wp_timezone(): DateTimeZone
+{
+    return new DateTimeZone('Europe/Amsterdam');
+}
+
 use Streekomroep\BunnyClient;
 use Streekomroep\BunnyCredentials;
 use Streekomroep\Video;
 use Streekomroep\VideoCollection;
 
+// A video, and the description and broadcast date to store for it.
+$described = fn (string $text) => (object) ['metaTags' => [(object) ['property' => 'description', 'value' => $text]]];
 $cases = [
-    'null metaTags' => [(object) ['metaTags' => null], ''],
-    'missing metaTags' => [(object) [], ''],
-    'object metaTags' => [(object) ['metaTags' => (object) ['property' => 'description']], ''],
-    'null metaTag entry' => [(object) ['metaTags' => [null, (object) ['property' => 'description', 'value' => 'Tekst']]], 'Tekst'],
-    'plain description' => [(object) ['metaTags' => [(object) ['property' => 'description', 'value' => 'Tekst']]], 'Tekst'],
+    'null metaTags' => [(object) ['metaTags' => null], '', null],
+    'missing metaTags' => [(object) [], '', null],
+    'object metaTags' => [(object) ['metaTags' => (object) ['property' => 'description']], '', null],
+    'null metaTag entry' => [(object) ['metaTags' => [null, (object) ['property' => 'description', 'value' => 'Tekst']]], 'Tekst', null],
+    'plain description' => [$described('Tekst'), 'Tekst', null],
+    'broadcast date' => [$described("---\nbroadcast_date: 2026-12-25 18:00\n---\nTekst"), 'Tekst', '2026-12-25T18:00:00+01:00'],
+    'broadcast date as a list' => [$described("---\nbroadcast_date: [2026, 12, 25]\n---\nTekst"), 'Tekst', null],
 ];
 
 $failures = [];
-foreach ($cases as $name => [$video, $expected]) {
+foreach ($cases as $name => [$video, $expected, $date]) {
     $video = VideoCollection::prepareForStorage($video);
-    if ($video->_description !== $expected || $video->_broadcastTimestamp !== null) {
-        $failures[] = sprintf('%s: expected description %s without timestamp, got %s with timestamp %s', $name, json_encode($expected), json_encode($video->_description), json_encode($video->_broadcastTimestamp));
+    if ($video->_description !== $expected || $video->_broadcastDate !== $date || $video->_broadcastTimestamp !== ($date ? strtotime($date) : null)) {
+        $failures[] = sprintf('%s: expected description %s with date %s, got %s with date %s and timestamp %s', $name, json_encode($expected), json_encode($date), json_encode($video->_description), json_encode($video->_broadcastDate), json_encode($video->_broadcastTimestamp));
     }
 }
 
