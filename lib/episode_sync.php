@@ -31,8 +31,8 @@ function zw_project_cron()
         return;
     }
 
-    // An empty library, or one without collections, is a fault at Bunny and must not empty the shows.
     if (!$episodes) {
+        error_log('Bunny returned no TV videos with a collection. All shows keep their episodes.');
         return;
     }
 

@@ -29,7 +29,8 @@ namespace {
     const MINUTE_IN_SECONDS = 60;
     const ZW_TV_META_VIDEOS = 'bunny_data';
 
-    // Shows 1 and 2 have collections a and b, pasted with something behind the ID. Show 3 has none.
+    const COLLECTIONS = ['a' => 'a1-23', 'b' => 'b4-56'];
+    // Show 1 has a pasted ID, show 2 a clean one and show 3 none.
     $shows = array_map(fn (int $id, string $collection) => new class ($id, $collection) {
         public function __construct(public int $ID, private string $collection)
         {
@@ -39,7 +40,7 @@ namespace {
         {
             return $this->collection;
         }
-    }, [1, 2, 3], ['a&orderBy=date#noscroll', 'b ', '']);
+    }, [1, 2, 3], [COLLECTIONS['a'] . '&orderBy=date#noscroll', COLLECTIONS['b'], '']);
 
     /** Bunny with two videos per page. $fault can change or replace an answer. */
     function wp_remote_request(string $url, array $args): mixed
@@ -90,7 +91,7 @@ namespace {
         'guid' => substr($video, 0, 2),
         'title' => 'Aflevering' . substr($video, 2),
         'views' => rand(),
-        'collectionId' => $video[0] === 'x' ? null : $video[0],
+        'collectionId' => COLLECTIONS[$video[0]] ?? null,
     ], array_filter(explode(' ', $list)));
     $serialize = fn (string $list) => serialize(array_map(Streekomroep\VideoCollection::prepareForStorage(...), $parse($list)));
     $rows = fn (array $lists) => array_map($serialize, [1 => $lists[0], $lists[1], '']);
