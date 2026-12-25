@@ -51,7 +51,7 @@ namespace {
             throw new Error('unexpected request: ' . json_encode([$requests, $query, $args['timeout']]));
         }
 
-        $answer = (object) ['totalItems' => count($library), 'items' => array_slice($library, 2 * $query['page'] - 2, 2)];
+        $answer = (object) ['totalItems' => count($library), 'itemsPerPage' => 2, 'items' => array_slice($library, 2 * $query['page'] - 2, 2)];
         $answer = $fault ? $fault($answer, (int) $query['page']) : $answer;
         return $answer instanceof stdClass ? ['response' => ['code' => 200], 'body' => json_encode($answer)] : $answer;
     }
@@ -107,34 +107,29 @@ namespace {
         $GLOBALS['library'] = $parse($list);
         return $answer;
     };
-    $withoutCollections = function ($answer) {
-        array_walk($answer->items, fn ($video) => $video->collectionId = null);
-        return $answer;
-    };
-
-    $full = 'a3 b2 a2 x1 b1 a1';
-    $current = ['a3 a2 a1', 'b2 b1'];
-    $old = ['a2 a1', 'b2 b1'];
+    $full = 'a3 b2 a2 x1 b1';
+    $current = ['a3 a2', 'b2 b1'];
+    $old = ['a2', 'b2 b1'];
     $cases = [
         // name => [stored before, library, fault, stored after, changed shows, requests, written shows if not the same]
         'nothing changed' => [$current, $full, null, $current, [], 3],
         'new video' => [$old, $full, null, $current, [1], 3],
-        'edited title' => [$current, 'a3 b2 a2 x1 b1* a1', null, ['a3 a2 a1', 'b2 b1*'], [2], 3],
-        'deleted video' => [$current, 'a3 b2 x1 b1 a1', null, ['a3 a1', 'b2 b1'], [1], 3],
-        'moved video' => [['a3 a2 a1', 'b2'], $full, null, $current, [2], 3],
-        'emptied collection' => [$current, 'a3 a2 x1 a1', null, ['a3 a2 a1', ''], [2], 2],
-        'title with a backslash' => [$current, 'a3 b2 a2 x1 b1\\ a1', null, $current, [], 3, [2]],
+        'edited title' => [$current, 'a3 b2 a2 x1 b1*', null, ['a3 a2', 'b2 b1*'], [2], 3],
+        'deleted video, so the last page is full' => [$current, 'a3 b2 x1 b1', null, ['a3', 'b2 b1'], [1], 3],
+        'moved video' => [['a3 a2 b1', 'b2'], $full, null, $current, [1, 2], 3],
+        'emptied collection' => [$current, 'a3 a2 x1', null, ['a3 a2', ''], [2], 2],
+        'title with a backslash' => [$current, 'a3 b2 a2 x1 b1\\', null, $current, [], 3, [2]],
         'timeout' => [$old, $full, fn () => new WP_Error('http_request_failed', 'timed out'), $old, [], 1],
         'error on the last page' => [$old, $full, $onLastPage(fn ($answer) => ['response' => ['code' => 500], 'body' => json_encode($answer)]), $old, [], 3],
-        'empty last page' => [$old, $full, $onLastPage(fn () => (object) ['totalItems' => 6, 'items' => []]), $old, [], 3],
-        'same page every time' => [$old, $full, fn ($answer) => (object) ['totalItems' => 6, 'items' => $parse('a3 b2')], $old, [], 2],
+        'empty last page' => [$old, $full, $onLastPage(fn ($answer) => (object) (['items' => []] + (array) $answer)), $old, [], 3],
+        'same page every time' => [$old, $full, fn ($answer) => (object) (['items' => $parse('a3 b2')] + (array) $answer), $old, [], 2],
         'everything empty with a total of zero' => [$current, '', null, $current, [], 1],
-        'total too high' => [$old, $full, $total(1), $old, [], 4],
-        'total too low' => [$old, $full, $total(-1), $old, [], 3],
+        'total too high' => [$old, $full, $total(1), $old, [], 3],
+        'total too low, at the end of a page' => [$old, $full, $total(-1), $old, [], 3],
         'upload between two pages' => [$old, $full, $changeTo('a4 ' . $full), $old, [], 2],
-        'deletion between two pages' => [$old, $full, $changeTo('b2 a2 x1 b1 a1'), $old, [], 2],
-        'upload and deletion between two pages' => [$old, $full, $changeTo('a4 a3 b2 a2 x1 b1'), $old, [], 4],
-        'no collections in the answers' => [$old, $full, $withoutCollections, $old, [], 3],
+        'deletion between two pages' => [$old, $full, $changeTo('b2 a2 x1 b1'), $old, [], 2],
+        'upload and deletion between two pages' => [$old, $full, $changeTo('a4 a3 b2 a2 x1'), $old, [], 2],
+        'no collections in the answers' => [$old, 'x1 x2 x3 x4 x5', null, $old, [], 3],
     ];
     $failed = false;
     foreach ($cases as $name => $case) {

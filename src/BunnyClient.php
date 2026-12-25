@@ -114,10 +114,10 @@ class BunnyClient
         // 1,000 is Bunny's maximum.
         $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos?itemsPerPage=1000&page=';
 
-        $page = 1;
+        $page = 0;
         $data = [];
-        while (true) {
-            $response = $this->request($url . $page, timeout: 10);
+        do {
+            $response = $this->request($url . ++$page, timeout: 10);
             if ($response instanceof WP_Error) {
                 throw new Exception($response->get_error_message());
             }
@@ -132,24 +132,20 @@ class BunnyClient
                 throw new Exception('Invalid JSON returned by the Bunny API', previous: $exception);
             }
 
-            if (!is_object($body) || !isset($body->items, $body->totalItems) || !is_array($body->items)) {
+            if (!is_object($body) || !isset($body->items, $body->totalItems) || empty($body->itemsPerPage) || !is_array($body->items)) {
                 throw new Exception('Invalid data returned by the Bunny API');
             }
 
             // A video that is added or deleted meanwhile moves another one to a different page, so it could be missed.
             $total ??= $body->totalItems;
-            $known = count($data);
             $data += array_column($body->items, null, 'guid');
-            if (count($data) === $known || $body->totalItems !== $total || count($data) > $total) {
-                throw new Exception(sprintf('Incomplete list from the Bunny API: %d of %d videos', count($data), $body->totalItems));
+            if ($body->totalItems !== $total || count($data) !== min($page * $body->itemsPerPage, $total)) {
+                throw new Exception(sprintf('Incomplete list from the Bunny API: %d of %d videos after page %d', count($data), $body->totalItems, $page));
             }
+            // The page after a full last page must be empty, or the total is too low.
+        } while ($page * $body->itemsPerPage <= $total);
 
-            if (count($data) === $total) {
-                return $data;
-            }
-
-            $page++;
-        }
+        return $data;
     }
 
     private function request(string $url, ?array $json = null, int $timeout = 30): array|WP_Error

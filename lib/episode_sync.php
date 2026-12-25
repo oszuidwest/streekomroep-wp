@@ -26,10 +26,12 @@ function zw_project_cron()
             }
         }
     } catch (Exception $e) {
+        // Every show keeps its episodes, and the next run tries again.
         error_log($e);
+        return;
     }
 
-    // Without a complete list every show keeps its episodes, and the next run tries again.
+    // An empty library, or one without collections, is a fault at Bunny and must not empty the shows.
     if (!$episodes) {
         return;
     }
