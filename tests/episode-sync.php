@@ -11,7 +11,7 @@ namespace Timber {
     {
         public static function get_posts(array $args): array
         {
-            return $GLOBALS['shows'];
+            return $args['post_type'] === 'tv' && $args['nopaging'] ? $GLOBALS['shows'] : [];
         }
     }
 }
