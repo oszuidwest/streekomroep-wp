@@ -1,21 +1,19 @@
 <?php
 
 /**
- * Tests that every change to a published post that a feed can show moves the date in the feed headers, and that
- * nothing else does.
+ * Tests which changes to posts move the stored date, and that only post feeds use it.
  *
  * Run with: composer test:feed-last-modified
  */
 
 define('ABSPATH', __DIR__ . '/../vendor/roots/wordpress-no-content/');
 define('WPINC', 'wp-includes');
-foreach (['load', 'plugin', 'class-wpdb', 'post', 'class-wp-post'] as $file) {
+foreach (['plugin', 'class-wpdb', 'post', 'class-wp-post', 'query', 'class-wp-query'] as $file) {
     require_once ABSPATH . WPINC . '/' . $file . '.php';
 }
 
-$options = [];
-$comment_feed = false;
-
+// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The main query, for is_feed() and is_comment_feed().
+$wp_query = new WP_Query();
 // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress core test double.
 $wp_post_types = [
     'post' => (object) ['publicly_queryable' => true, '_builtin' => true, 'public' => true],
@@ -31,11 +29,6 @@ function update_option(string $name, mixed $value, ?bool $autoload = null): bool
 {
     $GLOBALS['options'][$name] = ['value' => $value, 'autoload' => $autoload];
     return true;
-}
-
-function is_comment_feed(): bool
-{
-    return $GLOBALS['comment_feed'];
 }
 
 function current_time(string $type, bool $gmt = false): string
@@ -62,8 +55,6 @@ $save = fn (?string $before, string $after, string $type = 'post') => wp_after_i
 $delete = fn (string $status) => do_action('after_delete_post', 1, post($status));
 $last_modified = fn (string $timezone = 'GMT', string $post_type = 'any', string|false $date = false) => apply_filters('pre_get_lastpostmodified', $date, $timezone, $post_type);
 
-check('no change yet, so core looks the date up', false, $last_modified());
-
 // Autoloaded: a request has to read the date before it reads the posts.
 $old = ['value' => '2026-01-01 12:00:00', 'autoload' => true];
 $new = ['value' => '2026-01-02 12:00:00', 'autoload' => true];
@@ -83,13 +74,23 @@ foreach ($cases as $name => [$expected, $change]) {
     check($name, $expected, $options['zw_last_post_modified']);
 }
 
+$wp_query->is_feed = true;
+$options = [];
+check('no change yet, so core looks the date up', false, $last_modified());
+check('a read stores nothing', [], $options);
+$save(null, 'publish');
+check('first change', $new, $options['zw_last_post_modified'] ?? null);
+
 $options = ['zw_last_post_modified' => $old];
-check('feed', $old['value'], get_lastpostmodified('GMT'));
-$comment_feed = true;
+check('post feed', $old['value'], get_lastpostmodified('GMT'));
+$wp_query->is_comment_feed = true;
 check('comment feed, where core compares the date with the comments', false, $last_modified());
-$comment_feed = false;
+$wp_query->is_comment_feed = false;
 check('other timezone', false, $last_modified('blog'));
 check('one post type', false, $last_modified('GMT', 'post'));
 check('date from another plugin', '2025-01-01 12:00:00', $last_modified('GMT', 'any', '2025-01-01 12:00:00'));
 
-echo 'OK: every change a feed can show moves the date in its headers, and nothing else does' . PHP_EOL;
+$wp_query->is_feed = false;
+check('outside feeds', false, $last_modified());
+
+echo 'OK: every change a feed can show moves the stored date, and only post feeds use it' . PHP_EOL;
