@@ -1,16 +1,19 @@
-// Keep the persisted preference aligned with the theme toggle controls.
+// Keep the theme toggle controls aligned with the dark class, which static/dark-mode.js sets first.
 function initDarkMode() {
-    const dark = localStorage.theme === 'dark'
-        || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.classList.toggle('dark', dark);
+    const dark = document.documentElement.classList.contains('dark');
     document.getElementById('themeLightBtn').hidden = !dark;
     document.getElementById('themeDarkBtn').hidden = dark;
 }
 
 document.querySelectorAll('[data-theme]').forEach(function (button) {
     button.onclick = function () {
-        localStorage.theme = button.dataset.theme;
+        document.documentElement.classList.toggle('dark', button.dataset.theme === 'dark');
         initDarkMode();
+        try {
+            localStorage.theme = button.dataset.theme;
+        } catch {
+            // Storage is blocked: the choice lasts for this page only.
+        }
     };
 });
 initDarkMode();
