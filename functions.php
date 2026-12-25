@@ -145,6 +145,7 @@ require_once 'lib/article_feed.php';
 require_once 'lib/tinymce.php';
 require_once 'lib/dashboard.php';
 require_once 'lib/desking.php';
+require_once 'lib/option_repeaters.php';
 
 add_filter('timber/post/classmap', function ($base) {
     $custom = [

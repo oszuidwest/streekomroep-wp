@@ -36,12 +36,14 @@
       "@test:videojs-fallback",
       "@test:tinymce",
       "@test:dashboard",
-      "@test:broadcast-schedule"
+      "@test:broadcast-schedule",
+      "@test:option-repeaters"
     ],
     "test:search": "php tests/search-deduplication.php",
     "test:tinymce": "php tests/tinymce.php",
     "test:dashboard": "php tests/dashboard.php",
     "test:broadcast-schedule": "php tests/broadcast-schedule.php",
+    "test:option-repeaters": "php tests/option-repeaters.php",
     "test:article-feed": "php tests/article-feed.php",
     "test:templates": "php tests/template-escaping.php",
     "test:responsive-images": "php tests/responsive-images.php",
