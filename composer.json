@@ -34,6 +34,7 @@
       "@test:imgproxy-format",
       "@test:fm-live",
       "@test:videojs-fallback",
+      "@test:dark-mode",
       "@test:tinymce",
       "@test:dashboard",
       "@test:broadcast-schedule"
@@ -49,7 +50,8 @@
     "test:video-collection": "php tests/video-collection.php",
     "test:imgproxy-format": "php tests/imgproxy-format.php",
     "test:fm-live": "node --test tests/fm-live-player.mjs",
-    "test:videojs-fallback": "node --test tests/videojs-fallback.mjs"
+    "test:videojs-fallback": "node --test tests/videojs-fallback.mjs",
+    "test:dark-mode": "node --test tests/dark-mode.mjs"
   },
   "repositories": [
     {

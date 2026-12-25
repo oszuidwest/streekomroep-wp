@@ -2,8 +2,10 @@
 <html {{ site.language_attributes }}>
 <head>
     <meta charset="{{ site.charset }}" />
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css2?family=Nunito:wght@200;300;400;600;700;800;900&display=swap" rel="stylesheet">
+    {# Every page uses 700 (menu) and most use 900 (titles). Other weights load when needed. #}
+    {% for weight in [700, 900] %}
+        <link rel="preload" as="font" type="font/woff2" href="{{ function('get_theme_file_uri', 'dist/files/nunito-latin-' ~ weight ~ '-normal.woff2') }}" crossorigin>
+    {% endfor %}
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="apple-mobile-web-app-title" content="{{ site.name }}">
     <link rel="author" href="{{ site.theme.link }}/humans.txt" />

@@ -903,6 +903,14 @@ function zw_enqueue_theme_assets()
 
 add_action('wp_enqueue_scripts', 'zw_enqueue_theme_assets');
 
+/** Prints the dark mode script inline and before the stylesheet, so it never waits for a download. */
+function zw_print_dark_mode_script()
+{
+    wp_print_inline_script_tag(file_get_contents(get_theme_file_path('static/dark-mode.js')));
+}
+
+add_action('wp_head', 'zw_print_dark_mode_script', 1);
+
 /**
  * Tables are styled as prose (assets/style.css). Core's table CSS adds cell borders,
  * stripes and colour rules on top, so don't load it. This only works on the front end:
