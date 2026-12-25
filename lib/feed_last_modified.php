@@ -7,11 +7,14 @@
  */
 
 add_filter('pre_get_lastpostmodified', function (string|false $date, string $timezone, string $post_type): string|false {
-    // Feeds only ask for this combination. Without the option, before the first change, core looks the date up.
-    return $date === false && [$timezone, $post_type] === ['GMT', 'any'] ? get_option('zw_last_post_modified') : $date;
+    // Feeds only ask for this combination. Core still looks the date up before the first change has stored one, and for
+    // comment feeds, where it compares the date with that of the newest comment.
+    $stored = $date === false && [$timezone, $post_type] === ['GMT', 'any'] && !is_comment_feed();
+
+    return $stored ? get_option('zw_last_post_modified') : $date;
 }, 10, 3);
 
-function zw_store_last_post_modified(WP_Post $post, ?WP_Post $post_before = null): void
+function zw_store_last_post_modified(int $post_id, WP_Post $post, bool $update = false, ?WP_Post $post_before = null): void
 {
     // Skip types no feed can show, such as the oEmbed cache.
     if (is_post_type_viewable($post->post_type) && in_array('publish', [$post->post_status, $post_before?->post_status], true)) {
@@ -21,6 +24,6 @@ function zw_store_last_post_modified(WP_Post $post, ?WP_Post $post_before = null
 }
 
 // Runs after the terms and meta are saved, unlike transition_post_status.
-add_action('wp_after_insert_post', fn (int $post_id, WP_Post $post, bool $update, ?WP_Post $post_before) => zw_store_last_post_modified($post, $post_before), 10, 4);
+add_action('wp_after_insert_post', 'zw_store_last_post_modified', 10, 4);
 // Deleting a post without the trash saves nothing.
-add_action('after_delete_post', fn (int $post_id, WP_Post $post) => zw_store_last_post_modified($post), 10, 2);
+add_action('after_delete_post', 'zw_store_last_post_modified', 10, 2);

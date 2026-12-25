@@ -14,6 +14,7 @@ foreach (['load', 'plugin', 'class-wpdb', 'post', 'class-wp-post'] as $file) {
 }
 
 $options = [];
+$comment_feed = false;
 
 // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress core test double.
 $wp_post_types = [
@@ -30,6 +31,11 @@ function update_option(string $name, mixed $value, ?bool $autoload = null): bool
 {
     $GLOBALS['options'][$name] = ['value' => $value, 'autoload' => $autoload];
     return true;
+}
+
+function is_comment_feed(): bool
+{
+    return $GLOBALS['comment_feed'];
 }
 
 function current_time(string $type, bool $gmt = false): string
@@ -79,6 +85,9 @@ foreach ($cases as $name => [$expected, $change]) {
 
 $options = ['zw_last_post_modified' => $old];
 check('feed', $old['value'], get_lastpostmodified('GMT'));
+$comment_feed = true;
+check('comment feed, where core compares the date with the comments', false, $last_modified());
+$comment_feed = false;
 check('other timezone', false, $last_modified('blog'));
 check('one post type', false, $last_modified('GMT', 'post'));
 check('date from another plugin', '2025-01-01 12:00:00', $last_modified('GMT', 'any', '2025-01-01 12:00:00'));
