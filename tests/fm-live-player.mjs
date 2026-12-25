@@ -68,6 +68,8 @@ class FakeAudio extends FakeEventTarget {
         this.paused = true;
         this.playCalls = 0;
         this.loadCalls = 0;
+        this.unreachable = false;
+        this.playError = null;
         this.textTracks = new FakeTextTracks();
         this.deferFirstPlay = deferFirstPlay;
         this.rejectFirstPlay = null;
@@ -112,10 +114,17 @@ class FakeAudio extends FakeEventTarget {
 
     load() {
         this.loadCalls++;
+        if (this.unreachable) {
+            this.networkState = 3;
+            this.sources.forEach((source) => this.dispatch('error', {target: source}));
+        }
     }
 
     play() {
         this.playCalls++;
+        if (this.playError) {
+            return Promise.reject(this.playError);
+        }
         this.paused = false;
         if (this.deferFirstPlay && this.playCalls === 1) {
             return new Promise((_resolve, reject) => {
@@ -126,20 +135,25 @@ class FakeAudio extends FakeEventTarget {
     }
 
     pause() {
+        if (this.paused) {
+            return;
+        }
         this.paused = true;
         this.dispatch('pause');
     }
 }
 
-function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, withHls = true, withHlsSource = true} = {}) {
+function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, withHls = true, withHlsSource = true, withIcecast = true} = {}) {
     const sources = [];
     if (withHlsSource) {
         sources.push(new FakeSource('https://radio.example/live.m3u8', 'application/x-mpegURL'));
     }
-    sources.push(
-        new FakeSource('https://radio.example/live.aac', 'audio/aac'),
-        new FakeSource('https://radio.example/live.mp3', 'audio/mpeg')
-    );
+    if (withIcecast) {
+        sources.push(
+            new FakeSource('https://radio.example/live.aac', 'audio/aac'),
+            new FakeSource('https://radio.example/live.mp3', 'audio/mpeg')
+        );
+    }
 
     const audio = new FakeAudio(sources, {deferFirstPlay});
     const title = {textContent: 'ZuidWest FM'};
@@ -264,7 +278,8 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
         }
     }
 
-    const window = {WebSocket: FakeWebSocket};
+    const window = new FakeEventTarget();
+    window.WebSocket = FakeWebSocket;
     if (withHls) {
         window.Hls = FakeHls;
     }
@@ -295,6 +310,8 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
         }
     };
 
+    const navigator = {mediaSession, onLine: true};
+
     vm.runInNewContext(playerSource, {
         AbortSignal: {timeout: () => null},
         HTMLMediaElement: {NETWORK_NO_SOURCE: 3},
@@ -313,7 +330,7 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
         clearTimeout: (id) => timers.delete(id),
         document,
         fetch: async () => ({ok: false}),
-        navigator: {mediaSession},
+        navigator,
         setInterval: () => 1,
         setTimeout(callback, ms = 0) {
             timers.set(nextTimer, {at: clock + ms, callback});
@@ -322,7 +339,7 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
         window
     });
 
-    return {advance, audio, artist, button, document, FakeHls, FakeWebSocket, mediaSession, title};
+    return {advance, audio, artist, button, document, FakeHls, FakeWebSocket, mediaSession, navigator, title, window};
 }
 
 function addMetadataTrack(harness) {
@@ -768,4 +785,284 @@ test('a reconnected socket that stays silent clears the track after the grace pe
 
     assert.equal(harness.title.textContent, 'ZuidWest FM');
     assert.equal(harness.mediaSession.metadata.title, 'ZuidWest FM');
+});
+
+const label = (harness) => harness.button.attributes.get('aria-label');
+
+function startPlaying(options) {
+    const harness = createHarness(options);
+    harness.button.click();
+    harness.audio.dispatch('playing');
+    return harness;
+}
+
+// A dropped connection takes HLS and Icecast down together.
+function dropConnection(harness) {
+    harness.audio.unreachable = true;
+    harness.FakeHls.instances[0].emit(harness.FakeHls.Events.ERROR, {fatal: true, type: 'networkError'});
+    harness.advance(0);
+}
+
+// Chrome reports a connection that closes as an error, Safari as the end; both pause the element.
+function closeConnection(harness, as) {
+    harness.audio[as] = as === 'error' ? {code: 2} : true;
+    if (as === 'error') {
+        harness.audio.dispatch('error');
+    }
+    harness.audio.pause();
+}
+
+// Returns the seconds, counted from now, at which the player loads a stream again.
+function timeLoads(harness, seconds, limit = Infinity) {
+    const times = [];
+    for (let second = 1; second <= seconds && times.length < limit; second++) {
+        const loads = harness.audio.loadCalls;
+        harness.advance(1000);
+        if (harness.audio.loadCalls > loads) {
+            times.push(second);
+        }
+    }
+    return times;
+}
+
+test('a dropped connection is retried with growing delays until there is sound', () => {
+    const harness = startPlaying();
+    dropConnection(harness);
+
+    assert.deepEqual(timeLoads(harness, 100), [1, 3, 7, 15, 31, 61, 91]);
+
+    harness.audio.unreachable = false;
+    harness.audio.networkState = 2;
+    harness.advance(30000);
+    harness.audio.dispatch('playing');
+
+    assert.equal(label(harness), 'Pauzeer');
+    assert.deepEqual(timeLoads(harness, 600), []);
+});
+
+test('the button stops claiming to play in a long silence and a click then retries at once', () => {
+    const harness = startPlaying();
+    dropConnection(harness);
+    harness.advance(30000);
+
+    assert.equal(label(harness), 'Pauzeer');
+
+    harness.advance(1000);
+
+    assert.equal(label(harness), 'Luister live');
+    assert.equal(harness.mediaSession.playbackState, 'paused');
+
+    const loads = harness.audio.loadCalls;
+    harness.button.click();
+
+    assert.equal(harness.audio.loadCalls, loads + 1);
+    assert.equal(label(harness), 'Pauzeer');
+    assert.deepEqual(timeLoads(harness, 10), [1, 3, 7]);
+});
+
+test('stopping while a retry is pending is final', () => {
+    const drops = [dropConnection, (harness) => closeConnection(harness, 'error')];
+    const stops = [
+        (harness) => harness.button.click(),
+        (harness) => harness.mediaSession.actions.get('pause')(),
+        (harness) => harness.mediaSession.actions.get('stop')()
+    ];
+
+    for (const drop of drops) {
+        for (const stop of stops) {
+            const harness = startPlaying();
+            drop(harness);
+            stop(harness);
+            const plays = harness.audio.playCalls;
+            harness.audio.unreachable = false;
+            harness.window.dispatch('online');
+            harness.document.dispatch('visibilitychange');
+            harness.advance(60 * 60 * 1000);
+
+            assert.equal(harness.audio.playCalls, plays);
+            assert.equal(harness.audio.paused, true);
+            assert.equal(label(harness), 'Luister live');
+        }
+    }
+});
+
+test('a pause by the system while a retry is pending is final', () => {
+    const harness = startPlaying();
+    dropConnection(harness);
+    harness.audio.pause();
+
+    assert.equal(label(harness), 'Luister live');
+    assert.deepEqual(timeLoads(harness, 600), []);
+});
+
+test('a stream that never played is not retried and the next click starts it', () => {
+    const harness = createHarness();
+    harness.button.click();
+    dropConnection(harness);
+
+    assert.equal(label(harness), 'Luister live');
+    assert.deepEqual(timeLoads(harness, 600), []);
+
+    const plays = harness.audio.playCalls;
+    harness.button.click();
+
+    assert.equal(harness.audio.playCalls, plays + 1);
+});
+
+test('a stream that is down for good is left alone in the end', () => {
+    const harness = startPlaying();
+    dropConnection(harness);
+
+    assert.equal(timeLoads(harness, 10 * 60).length, 23);
+    assert.equal(timeLoads(harness, 10 * 60, 17).length, 17);
+
+    const loads = harness.audio.loadCalls;
+    harness.document.dispatch('visibilitychange');
+
+    assert.equal(harness.audio.loadCalls, loads);
+    assert.equal(label(harness), 'Luister live');
+    assert.deepEqual(timeLoads(harness, 60 * 60), []);
+});
+
+test('a connection that closes is retried after a second, also when it had recovered before', () => {
+    for (const as of ['error', 'ended']) {
+        const harness = startPlaying({withHls: false, withHlsSource: false});
+        for (let drop = 0; drop < 3; drop++) {
+            closeConnection(harness, as);
+
+            assert.equal(label(harness), 'Pauzeer');
+            assert.deepEqual(timeLoads(harness, 60, 1), [1]);
+
+            harness.audio[as] = null;
+            harness.audio.dispatch('playing');
+        }
+
+        assert.deepEqual(timeLoads(harness, 600), []);
+    }
+});
+
+test('a server that hangs is retried every 30 seconds and left alone in the end', () => {
+    const harness = startPlaying({withHls: false, withHlsSource: false});
+    harness.audio.dispatch('waiting');
+    harness.advance(20000);
+    harness.audio.dispatch('waiting');
+
+    assert.deepEqual(timeLoads(harness, 120), [10, 40, 70, 100]);
+
+    harness.button.click();
+
+    assert.deepEqual(timeLoads(harness, 60), [30, 60]);
+
+    harness.advance(60 * 60 * 1000);
+
+    assert.equal(harness.audio.paused, true);
+    assert.deepEqual(timeLoads(harness, 60 * 60), []);
+});
+
+test('sound that returns in a hidden tab wakes the metadata as well', () => {
+    const harness = startPlaying();
+    harness.document.hidden = true;
+    dropConnection(harness);
+    harness.advance(31000);
+    const sockets = harness.FakeWebSocket.instances;
+    sockets.at(-1).close();
+    harness.advance(60000);
+    const attempts = sockets.length;
+    harness.audio.dispatch('playing');
+
+    assert.equal(sockets.length, attempts + 1);
+});
+
+test('HLS that stalls without an error falls back to Icecast', () => {
+    const harness = startPlaying();
+    const hls = harness.FakeHls.instances[0];
+    harness.audio.dispatch('waiting');
+    harness.advance(20000);
+    harness.audio.dispatch('playing');
+    harness.advance(60000);
+
+    assert.equal(hls.destroyCalls, 0);
+
+    harness.audio.dispatch('waiting');
+    harness.advance(30000);
+
+    assert.equal(hls.destroyCalls, 1);
+    assert.deepEqual(harness.audio.sources.map((source) => source.type), ['audio/aac', 'audio/mpeg']);
+});
+
+test('HLS keeps waiting for the connection while the browser is offline', () => {
+    const harness = startPlaying();
+    harness.navigator.onLine = false;
+    harness.audio.dispatch('waiting');
+    harness.advance(5 * 60 * 1000);
+    harness.navigator.onLine = true;
+    harness.window.dispatch('online');
+    harness.advance(1000);
+    harness.audio.dispatch('playing');
+
+    assert.equal(harness.FakeHls.instances[0].destroyCalls, 0);
+    assert.equal(label(harness), 'Pauzeer');
+});
+
+test('a pending retry does not wait for its timer once the browser is online or the page visible', () => {
+    const wakeUps = [
+        (harness) => harness.window.dispatch('online'),
+        (harness) => harness.document.dispatch('visibilitychange')
+    ];
+
+    for (const wakeUp of wakeUps) {
+        const icecast = startPlaying();
+        dropConnection(icecast);
+        icecast.advance(100000);
+        const loads = icecast.audio.loadCalls;
+        wakeUp(icecast);
+
+        assert.equal(icecast.audio.loadCalls, loads + 1);
+
+        const stalled = startPlaying();
+        stalled.audio.dispatch('waiting');
+        stalled.advance(20000);
+        wakeUp(stalled);
+        const [hls] = stalled.FakeHls.instances;
+
+        assert.equal(hls.startLoadCalls, 2);
+
+        stalled.advance(29000);
+
+        assert.equal(hls.destroyCalls, 0);
+
+        stalled.advance(1000);
+
+        assert.equal(hls.destroyCalls, 1);
+
+        const playing = startPlaying();
+        wakeUp(playing);
+
+        assert.equal(playing.FakeHls.instances[0].startLoadCalls, 1);
+    }
+});
+
+test('a browser that refuses to play in the background is asked again once the page is visible', async () => {
+    const harness = startPlaying();
+    dropConnection(harness);
+    harness.audio.unreachable = false;
+    harness.audio.playError = Object.assign(new Error(), {name: 'NotAllowedError'});
+    harness.advance(1000);
+    await Promise.resolve();
+    harness.audio.playError = null;
+    const plays = harness.audio.playCalls;
+    harness.document.dispatch('visibilitychange');
+
+    assert.equal(harness.audio.playCalls, plays + 1);
+});
+
+test('HLS without Icecast is restarted instead of dropped', () => {
+    const harness = startPlaying({withIcecast: false});
+    const hls = harness.FakeHls.instances[0];
+    dropConnection(harness);
+    harness.audio.dispatch('waiting');
+    harness.advance(30000);
+
+    assert.equal(hls.destroyCalls, 0);
+    assert.equal(hls.startLoadCalls, 2);
 });
