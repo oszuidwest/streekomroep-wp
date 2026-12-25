@@ -32,6 +32,7 @@
       "@test:post-content-sanitizer",
       "@test:video-collection",
       "@test:imgproxy-format",
+      "@test:twig-cache",
       "@test:fm-live",
       "@test:videojs-fallback",
       "@test:tinymce",
@@ -48,6 +49,7 @@
     "test:post-content-sanitizer": "php tests/post-content-sanitizer.php",
     "test:video-collection": "php tests/video-collection.php",
     "test:imgproxy-format": "php tests/imgproxy-format.php",
+    "test:twig-cache": "php tests/twig-cache.php",
     "test:fm-live": "node --test tests/fm-live-player.mjs",
     "test:videojs-fallback": "node --test tests/videojs-fallback.mjs"
   },
