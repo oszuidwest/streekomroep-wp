@@ -3,10 +3,7 @@
     {% set width = width|round %}
     {% set height = height|round %}
     {% if src and width > 0 and height > 0 %}
-        {% set srcset = widths
-            ? responsive_image_srcset_widths(src, widths, width, height)
-            : responsive_image_srcset(src, width, height)
-        %}
+        {% set srcset = widths ? responsive_image_srcset_widths(src, widths, width, height) : responsive_image_srcset(src, width, height) %}
         <img class="{{ class|e('html_attr') }}"
              src="{{ src|imgproxy(width, height)|e('html_attr') }}"
              srcset="{{ srcset|e('html_attr') }}"
@@ -19,12 +16,12 @@
              decoding="async">
         {% if fetchpriority == 'high' %}
             {# Core cannot see this image. Without this it also marks the first large image in the text. #}
-            {% do function('wp_high_priority_element_flag', false) %}
+            {% do function('wp_get_loading_optimization_attributes', 'img', {width: width, height: height, fetchpriority: 'high'}, 'streekomroep') %}
         {% endif %}
     {% endif %}
 {% endmacro %}
 
-{# The 1344 file is for phones: they need 1080 to 1320 pixels and would otherwise download the 1920 file. #}
+{# Phones with a 2.6x or 3x screen need 1080 to 1320 pixels. Without the 1344 file they download the 1920 one. #}
 {% macro featured(post, class = 'w-full') %}
     {{ _self.render(
         src: post.thumbnail.src,
