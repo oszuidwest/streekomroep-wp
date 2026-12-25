@@ -126,12 +126,7 @@ class BunnyClient
                 throw new Exception('Error while fetching bunny data: ' . $response['body']);
             }
 
-            try {
-                $body = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
-            } catch (\JsonException $exception) {
-                throw new Exception('Invalid JSON returned by the Bunny API', previous: $exception);
-            }
-
+            $body = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
             if (!is_array($body->items ?? null) || !isset($body->totalItems) || empty($body->itemsPerPage)) {
                 throw new Exception('Invalid data returned by the Bunny API');
             }

@@ -7,7 +7,6 @@
 use Streekomroep\BunnyClient;
 use Streekomroep\TvGemistCache;
 use Streekomroep\VideoCollection;
-use Timber\Timber;
 
 add_action('zw_10mins', 'zw_project_cron');
 function zw_project_cron()
@@ -36,17 +35,14 @@ function zw_project_cron()
         return;
     }
 
-    $shows = Timber::get_posts([
-        'post_type' => 'tv',
-        'ignore_sticky_posts' => true,
-        'nopaging' => true,
-    ]);
-    foreach ($shows as $show) {
+    foreach (get_posts(['post_type' => 'tv', 'numberposts' => -1]) as $show) {
+        // Without a key WordPress returns the rows as stored.
+        $meta = get_post_meta($show->ID);
         // Editors paste the ID from the address bar of Bunny, often with "&orderBy=date#noscroll" behind it.
-        $collectionId = preg_replace('/[^0-9a-f-].*/', '', (string) $show->meta('tv_show_gemist_locatie'));
+        $collectionId = preg_replace('/[^0-9a-f-].*/', '', $meta['tv_show_gemist_locatie'][0] ?? '');
         $videos = $episodes[$collectionId] ?? [];
         // update_post_meta() compares objects by identity, so it would also write every unchanged list.
-        if (serialize($videos) === (get_post_meta($show->ID)[ZW_TV_META_VIDEOS][0] ?? null)) {
+        if (serialize($videos) === ($meta[ZW_TV_META_VIDEOS][0] ?? null)) {
             continue;
         }
 
