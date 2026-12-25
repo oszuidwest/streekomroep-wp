@@ -17,7 +17,7 @@ for (const [stored, systemDark, dark] of [
         const classes = new Set();
         const buttons = ['dark', 'light'].map((theme) => ({dataset: {theme}}));
         const page = vm.createContext({
-            matchMedia: () => ({matches: systemDark}),
+            matchMedia: (query) => ({matches: query === '(prefers-color-scheme: dark)' && systemDark}),
             get localStorage() {
                 if (stored === 'blocked') throw new Error('SecurityError');
                 return stored;
