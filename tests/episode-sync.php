@@ -22,8 +22,8 @@ namespace {
     require_once $core . '/class-wp-error.php';
     require_once $core . '/formatting.php';
     require __DIR__ . '/../vendor/autoload.php';
-    // A warning must fail the test, whatever display_errors is set to.
-    set_error_handler(fn (int $errno, string $message) => throw new ErrorException($message, 0, $errno));
+    // A warning must fail the test. The sync catches an Exception, but not an Error.
+    set_error_handler(fn (int $errno, string $message) => throw new Error($message, $errno));
     ini_set('error_log', '/dev/null');
 
     const MINUTE_IN_SECONDS = 60;
