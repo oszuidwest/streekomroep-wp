@@ -40,8 +40,6 @@
     let hlsRecovering = false;
     let playbackRequested = false;
     let playbackAttempt = 0;
-    // Stays 0 until there has been sound, so a first start that fails shows that at once.
-    let retriesLeft = 0;
 
     function updateMediaSession() {
         if (!('mediaSession' in navigator)) {
@@ -608,11 +606,9 @@
                 }
 
                 // Without Icecast, the retry after the buffer runs dry restarts HLS itself.
-                if (!icecastSources.length && retriesLeft) {
-                    return;
+                if (icecastSources.length) {
+                    useIcecastFallback();
                 }
-
-                useIcecastFallback();
             });
             hls.loadSource(hlsSource.src);
             hls.attachMedia(streamElement);
@@ -653,16 +649,25 @@
             }
         };
         let retryTimer = null;
+        let steadyTimer = null;
+        // Stays null until there has been sound, so a first start that fails shows that at once.
+        let retriesLeft = null;
         const cancelRetry = function () {
             clearTimeout(retryTimer);
+            clearTimeout(steadyTimer);
             retryTimer = null;
         };
-        const stopPlayback = function () {
+        const resetPlayback = function () {
             playbackRequested = false;
-            playbackAttempt++;
+            hlsRecovering = false;
             cancelRetry();
-            // A failed element is paused already and then sends no event.
             setPlaying(false);
+            hls?.stopLoad();
+            setHlsMetadataActive(false);
+        };
+        const stopPlayback = function () {
+            // After a closed connection the element is paused already and then sends no event.
+            resetPlayback();
             streamElement.pause();
         };
 
@@ -682,66 +687,60 @@
             }
             const attempt = ++playbackAttempt;
             streamElement.play()?.catch(() => {
-                // A newer play or pause request owns the state. In particular, hls.js recovery
-                // can abort an older play() promise after its replacement is already running.
-                if (attempt !== playbackAttempt) {
-                    return;
+                // A newer play request owns the state. In particular, hls.js recovery can abort
+                // an older play() promise after its replacement is already running.
+                if (attempt === playbackAttempt) {
+                    handleStreamFailure();
                 }
-                handleStreamFailure();
             });
         };
 
         // A dropped connection fails every source at once, and a stalled one gives no error at all.
         // Keep restarting until there is sound, the listener stops or the attempts run out.
-        const retryStream = function (delay) {
-            clearTimeout(retryTimer);
+        const scheduleRetry = function (delay = RECONNECT_MAX) {
+            cancelRetry();
             retryTimer = setTimeout(function () {
+                // Offline, keep the retry pending without using up an attempt.
+                if (!navigator.onLine) {
+                    return;
+                }
                 if (!retriesLeft) {
                     stopPlayback();
                     return;
                 }
                 retriesLeft--;
-                // The short delays are over, so stop claiming to play until there is sound again.
-                if (delay > RECONNECT_MAX / 2) {
-                    setPlaying(false);
-                }
                 // This attempt can stall too.
-                retryStream(RECONNECT_MAX);
+                scheduleRetry();
 
-                if (!hlsSource || !icecastSources.length) {
-                    startStream();
-                } else if (navigator.onLine !== false) {
+                if (hlsSource && icecastSources.length) {
                     useIcecastFallback();
+                } else {
+                    startStream();
                 }
-                // Offline, HLS waits for the connection by itself and keeps its timed titles.
             }, delay);
         };
 
-        // Browsers slow down the timers of a silent background tab, so these moments do not wait
-        // for one. This also restarts HLS that missed an encoder restart, which hls.js cannot.
-        const resumeStream = function () {
-            if (retryTimer !== null) {
-                retryStream(RECONNECT_MAX);
+        // The timer runs late in a silent background tab and does nothing offline, so going online
+        // and returning to the tab do not wait for it.
+        const resumeStream = function (event) {
+            if (retryTimer !== null && (event.type === 'online' || !document.hidden)) {
+                scheduleRetry();
                 startStream();
             }
         };
 
         const handleStreamFailure = function () {
             if (playbackRequested && retriesLeft) {
-                retryStream(Math.min(RECONNECT_START * 2 ** (STREAM_RETRIES - retriesLeft), RECONNECT_MAX));
-                return;
+                scheduleRetry(Math.min(RECONNECT_START * 2 ** (STREAM_RETRIES - retriesLeft), RECONNECT_MAX));
+            } else {
+                resetPlayback();
             }
-            cancelRetry();
-            playbackRequested = false;
-            playbackAttempt++;
-            setPlaying(false);
         };
 
         const startPlayback = function () {
             playbackRequested = true;
-            if (retriesLeft) {
+            if (retriesLeft !== null) {
                 retriesLeft = STREAM_RETRIES;
-                retryStream(RECONNECT_MAX);
             }
             startStream();
             setPlaying(true);
@@ -754,32 +753,33 @@
         streamElement.addEventListener('playing', function () {
             hlsRecovering = false;
             cancelRetry();
-            retriesLeft = STREAM_RETRIES;
-            if (!isPlaying) {
-                setPlaying(true);
-                // A hidden tab stops its feeds while the button does not show playback.
-                resumeFeeds();
-            }
+            retriesLeft ??= STREAM_RETRIES;
+            // A server can accept the connection and close it again, so only sound that lasts
+            // resets the delays.
+            steadyTimer = setTimeout(function () {
+                retriesLeft = STREAM_RETRIES;
+            }, RECONNECT_MAX);
+            setPlaying(true);
         });
-        // hls.js needs up to 30 seconds to give up on HLS by itself, so give it that time.
+        // hls.js can still recover by itself. A shorter wait would move the listener to Icecast
+        // too soon.
         streamElement.addEventListener('waiting', function () {
-            if (playbackRequested && retriesLeft && retryTimer === null) {
-                retryStream(RECONNECT_MAX);
+            if (playbackRequested && retriesLeft !== null && retryTimer === null) {
+                scheduleRetry();
             }
         });
         window.addEventListener('online', resumeStream);
         document.addEventListener('visibilitychange', resumeStream);
         streamElement.addEventListener('pause', function () {
             // Some engines briefly pause the media element while hls.js swaps codecs during
-            // recovery. Only suppress that internal pause: a user action clears the requested
-            // state before pause() and must still stop loading immediately.
-            if (hlsRecovering && playbackRequested) {
+            // recovery. Only suppress that internal pause: a user action resets the recovery
+            // before pause() and must still stop loading immediately.
+            if (hlsRecovering) {
                 return;
             }
 
-            hlsRecovering = false;
             // A closed connection pauses the element too, as an error or as the end of the stream.
-            if ((streamElement.error || streamElement.ended) && playbackRequested && retriesLeft) {
+            if (streamElement.error || streamElement.ended) {
                 handleStreamFailure();
                 return;
             }
@@ -787,19 +787,12 @@
             // A browser can pause playback itself after lost audio focus, unplugged headphones,
             // or an incoming call. Treat that exactly like an explicit stop so a later HLS error
             // cannot unexpectedly resume audio through recovery or the Icecast fallback.
-            if (playbackRequested) {
-                playbackRequested = false;
-                playbackAttempt++;
-            }
-            cancelRetry();
-            setPlaying(false);
-            hls?.stopLoad();
-            setHlsMetadataActive(false);
+            resetPlayback();
         });
         // Fires for a source that dies after it was already selected, such as a mid-stream decode
         // failure. Running out of candidates does not reach this handler.
         streamElement.addEventListener('error', function () {
-            if (!hls && streamElement.currentSrc === hlsSource?.src) {
+            if (!hls && icecastSources.length && streamElement.currentSrc === hlsSource?.src) {
                 useIcecastFallback();
                 return;
             }
@@ -828,7 +821,7 @@
         }, true);
 
         button.addEventListener('click', function () {
-            // Follow what the button shows: an element without a working source is never paused.
+            // Follow what the button shows. While the page retries, the element can be paused or not.
             if (isPlaying) {
                 stopPlayback();
                 return;
