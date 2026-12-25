@@ -82,7 +82,7 @@ foreach ($cases as $name => [$expected, $change]) {
 }
 
 $wp_query->is_feed = true;
-do_action('switch_theme');
+do_action('after_switch_theme');
 check('no change yet or another theme since, so core looks the date up', false, $last_modified());
 check('a read stores nothing', [], $options);
 $save(null, 'publish');
@@ -100,4 +100,4 @@ check('date from another plugin', '2025-01-01 12:00:00', $last_modified('GMT', '
 $wp_query->is_feed = false;
 check('outside feeds', false, $last_modified());
 
-echo 'OK: every change a feed can show moves the stored date, and only post feeds use it' . PHP_EOL;
+echo 'OK: changes to published posts move the stored date, and only post feeds use it' . PHP_EOL;

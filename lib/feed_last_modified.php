@@ -3,7 +3,7 @@
 /**
  * Remembers when a published post last changed, for the Last-Modified and ETag headers of post feeds. Core takes the
  * newest date in wp_posts, which has no index on the GMT dates, so each feed request reads all published posts, twice.
- * Core's date also stays the same when an older post is removed, or when a scheduled post goes live after another edit.
+ * Core's date can also stay the same when a post is removed or a scheduled post goes live.
  */
 
 add_filter('pre_get_lastpostmodified', function (string|false $date, string $timezone, string $post_type): string|false {
@@ -27,5 +27,5 @@ function zw_store_last_post_modified(int $post_id, WP_Post $post, bool $update =
 add_action('wp_after_insert_post', 'zw_store_last_post_modified', 10, 4);
 // Deleting a post without the trash saves nothing.
 add_action('after_delete_post', 'zw_store_last_post_modified', 10, 2);
-// Another theme does not store changes, so the date would be too old when this one comes back.
-add_action('switch_theme', fn () => delete_option('zw_last_post_modified'));
+// Another theme does not store changes, so the date can be too old when this one comes back.
+add_action('after_switch_theme', fn () => delete_option('zw_last_post_modified'));
