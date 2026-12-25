@@ -1,165 +1,85 @@
 <?php
 
 /**
- * Tests that feed requests reuse the newest modified date, and see every change to a published post, also one made
- * while another request was still reading the posts. Core's own lookup runs against a double of the posts table.
+ * Tests that every change to a published post that a feed can show moves the date in the feed headers, and that
+ * nothing else does.
  *
  * Run with: composer test:feed-last-modified
  */
 
 define('ABSPATH', __DIR__ . '/../vendor/roots/wordpress-no-content/');
 define('WPINC', 'wp-includes');
-define('MINUTE_IN_SECONDS', 60);
-foreach (['load', 'plugin', 'formatting', 'post', 'class-wp-post', 'cache', 'class-wp-object-cache'] as $file) {
+foreach (['load', 'plugin', 'class-wpdb', 'post', 'class-wp-post'] as $file) {
     require_once ABSPATH . WPINC . '/' . $file . '.php';
 }
 
-$post_rows = [];
-$scans = 0;
-$after_scan = null;
-// The options table, and the copy of it that a request reads when it starts.
-$stored_options = [];
 $options = [];
 
-// phpcs:disable PSR1.Classes.ClassDeclaration.MissingNamespace, WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress core test double.
-$wpdb = new class {
-    public string $posts = 'wp_posts';
+// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress core test double.
+$wp_post_types = [
+    'post' => (object) ['publicly_queryable' => true, '_builtin' => true, 'public' => true],
+    'oembed_cache' => (object) ['publicly_queryable' => false, '_builtin' => true, 'public' => false],
+];
 
-    public function escape_by_ref(string &$value): void
-    {
-    }
-
-    public function get_var(string $query): ?string
-    {
-        global $post_rows, $scans, $after_scan;
-        $scans++;
-        preg_match('/^SELECT post_(date|modified)_gmt /', $query, $field);
-        $dates = array_column(array_filter($post_rows, fn (array $post): bool => $post['status'] === 'publish'), $field[1]);
-        $newest = $dates ? max($dates) : null;
-        // Core reads the publication dates last.
-        if ($after_scan && $field[1] === 'date') {
-            [$change, $after_scan] = [$after_scan, null];
-            request($change);
-        }
-
-        return $newest;
-    }
-};
-$wp_post_types = [];
-// phpcs:enable
-
-// Core filters the registered post types on being public.
-function wp_filter_object_list(): array
+function get_option(string $name): mixed
 {
-    return ['post'];
-}
-
-function get_option(string $name, mixed $default_value = false): mixed
-{
-    return $GLOBALS['options'][$name] ?? $default_value;
+    return $GLOBALS['options'][$name]['value'] ?? false;
 }
 
 function update_option(string $name, mixed $value, ?bool $autoload = null): bool
 {
-    $GLOBALS['options'][$name] = $GLOBALS['stored_options'][$name] = $value;
+    $GLOBALS['options'][$name] = ['value' => $value, 'autoload' => $autoload];
     return true;
 }
 
-// Not autoloaded, so always read from the table.
-function get_transient(string $name): mixed
+function current_time(string $type, bool $gmt = false): string
 {
-    return $GLOBALS['stored_options']['_transient_' . $name] ?? false;
+    return $gmt && $type === 'mysql' ? '2026-01-02 12:00:00' : 'not a GMT date';
 }
 
-function set_transient(string $name, mixed $value, int $expiration = 0): bool
+function post(?string $status, string $type = 'post'): ?WP_Post
 {
-    $GLOBALS['stored_options']['_transient_' . $name] = $value;
-    return true;
+    return $status ? new WP_Post((object) ['ID' => 1, 'post_status' => $status, 'post_type' => $type, 'filter' => 'raw']) : null;
 }
 
-/** Runs a callback as a separate request, with its own copy of the options and its own object cache. */
-function request(callable $callback): mixed
+function check(string $name, mixed $expected, mixed $actual): void
 {
-    global $options, $wp_object_cache;
-    $outer = [$options, $wp_object_cache ?? null];
-    $options = $GLOBALS['stored_options'];
-    wp_cache_init();
-    $result = $callback();
-    [$options, $wp_object_cache] = $outer; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Back to the outer request.
-
-    return $result;
-}
-
-function save_post(int $id, string $status, string $modified, ?string $date = null): void
-{
-    $old_status = $GLOBALS['post_rows'][$id]['status'] ?? 'new';
-    $GLOBALS['post_rows'][$id] = ['status' => $status, 'modified' => $modified, 'date' => $date ?? $modified];
-    do_action('transition_post_status', $status, $old_status, new WP_Post((object) ['ID' => $id, 'post_status' => $status]));
-}
-
-function check(string $name, string|false $expected_date, int $expected_scans): void
-{
-    $GLOBALS['scans'] = 0;
-    $date = request(fn () => get_lastpostmodified('GMT'));
-    if ([$date, $GLOBALS['scans']] !== [$expected_date, $expected_scans]) {
-        fprintf(STDERR, "%s: expected %s with %d scans, got %s with %d\n", $name, json_encode($expected_date), $expected_scans, json_encode($date), $GLOBALS['scans']);
+    if ($actual !== $expected) {
+        fprintf(STDERR, "%s: expected %s, got %s\n", $name, json_encode($expected), json_encode($actual));
         exit(1);
     }
 }
 
 require __DIR__ . '/../lib/feed_last_modified.php';
 
-[$t1, $t2, $t3, $t4, $t5] = array_map(fn (int $day): string => '2026-01-0' . $day . ' 12:00:00', range(1, 5));
+$save = fn (?string $before, string $after, string $type = 'post') => wp_after_insert_post(post($after, $type), $before !== null, post($before, $type));
+$delete = fn (string $status) => do_action('after_delete_post', 1, post($status));
+$last_modified = fn (string $timezone = 'GMT', string $post_type = 'any', string|false $date = false) => apply_filters('pre_get_lastpostmodified', $date, $timezone, $post_type);
 
-$post_rows[1] = ['status' => 'publish', 'modified' => $t1, 'date' => $t1];
-check('first request', $t1, 2);
-check('second request', $t1, 0);
+check('no change yet, so core looks the date up', false, $last_modified());
 
-request(fn () => save_post(2, 'publish', $t2));
-check('published', $t2, 2);
-check('after published', $t2, 0);
-
-request(fn () => save_post(3, 'draft', $t5));
-check('draft saved', $t2, 0);
-
-request(fn () => save_post(4, 'future', $t1, $t3));
-request(fn () => save_post(4, 'publish', $t1, $t3));
-check('scheduled post went live', $t3, 2);
-
-request(fn () => save_post(4, 'trash', $t4, $t3));
-check('newest post trashed', $t2, 2);
-
-request(function () {
-    $post = new WP_Post((object) ['ID' => 2, 'post_status' => 'publish']);
-    unset($GLOBALS['post_rows'][2]);
-    do_action('after_delete_post', 2, $post);
-});
-check('newest post deleted without the trash', $t1, 2);
-
-// This request read the posts just before the change and stores its date just after it.
-request(fn () => save_post(1, 'publish', $t2, $t1));
-$after_scan = fn () => save_post(5, 'publish', $t4);
-request(fn () => get_lastpostmodified('GMT'));
-check('published while another request read the posts', $t4, 2);
-check('after that', $t4, 0);
-
-// Other callers keep core's own answer.
-$scans = 0;
-request(fn () => get_lastpostmodified('GMT', 'post'));
-request(fn () => get_lastpostmodified('GMT', 'post'));
-if ($scans !== 4) {
-    fwrite(STDERR, "a request for one post type did not reach core\n");
-    exit(1);
+foreach (
+    [
+        'published' => [true, fn () => $save(null, 'publish')],
+        'edited' => [true, fn () => $save('publish', 'publish')],
+        'scheduled post went live' => [true, fn () => $save('future', 'publish')],
+        'trashed' => [true, fn () => $save('publish', 'trash')],
+        'deleted without the trash' => [true, fn () => $delete('publish')],
+        'draft saved' => [false, fn () => $save('draft', 'draft')],
+        'deleted from the trash' => [false, fn () => $delete('trash')],
+        'oEmbed cache saved' => [false, fn () => $save(null, 'publish', 'oembed_cache')],
+    ] as $name => [$changes, $change]
+) {
+    // Autoloaded: a request has to read the date before it reads the posts.
+    $old = ['value' => '2026-01-01 12:00:00', 'autoload' => true];
+    $options = ['zw_last_post_modified' => $old];
+    $change();
+    check($name, $changes ? ['value' => '2026-01-02 12:00:00', 'autoload' => true] : $old, $options['zw_last_post_modified']);
 }
 
-// A persistent object cache keeps core's own copy, so nothing may be stored next to it.
-wp_using_ext_object_cache(true);
-$before = $stored_options;
-request(fn () => save_post(6, 'publish', $t5));
-check('persistent object cache', $t5, 2);
-if ($stored_options !== $before) {
-    fwrite(STDERR, "options were written while a persistent object cache is in use\n");
-    exit(1);
-}
+check('feed', '2026-01-01 12:00:00', $last_modified());
+check('other timezone', false, $last_modified('blog'));
+check('one post type', false, $last_modified('GMT', 'post'));
+check('date from another plugin', '2025-01-01 12:00:00', $last_modified('GMT', 'any', '2025-01-01 12:00:00'));
 
-echo 'OK: feeds read the posts once per change and never keep a date from before a change' . PHP_EOL;
+echo 'OK: every change a feed can show moves the date in its headers, and nothing else does' . PHP_EOL;
