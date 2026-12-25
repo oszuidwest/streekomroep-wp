@@ -38,7 +38,7 @@ namespace {
 
         public function meta(string $name): string
         {
-            return $this->collection;
+            return $name === 'tv_show_gemist_locatie' ? $this->collection : '';
         }
     }, [1, 2, 3], [COLLECTIONS['a'] . '&orderBy=date#noscroll', COLLECTIONS['b'], '']);
 
@@ -46,13 +46,13 @@ namespace {
     function wp_remote_request(string $url, array $args): mixed
     {
         global $library, $fault, $requests;
-        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
-        if (++$requests > 9 || $query['itemsPerPage'] !== '1000' || $args['timeout'] !== 10) {
-            throw new Error('unexpected request: ' . json_encode([$requests, $query, $args['timeout']]));
+        $page = ++$requests;
+        if ($url !== 'https://video.bunnycdn.com/library/1/videos?itemsPerPage=1000&page=' . $page || $args['timeout'] !== 10 || $page > 9) {
+            throw new Error('unexpected request: ' . $url . ' with timeout ' . $args['timeout']);
         }
 
-        $answer = (object) ['totalItems' => count($library), 'itemsPerPage' => 2, 'items' => array_slice($library, 2 * $query['page'] - 2, 2)];
-        $answer = $fault ? $fault($answer, (int) $query['page']) : $answer;
+        $answer = (object) ['totalItems' => count($library), 'itemsPerPage' => 2, 'items' => array_slice($library, 2 * $page - 2, 2)];
+        $answer = $fault ? $fault($answer, $page) : $answer;
         return $answer instanceof stdClass ? ['response' => ['code' => 200], 'body' => json_encode($answer)] : $answer;
     }
 
@@ -70,7 +70,7 @@ namespace {
     function update_post_meta(int $id, string $key, array $value): bool
     {
         global $database, $written;
-        $written[] = $id;
+        $written[] = $key === ZW_TV_META_VIDEOS ? $id : $key;
         [$old, $database[$id]] = [$database[$id], serialize(wp_unslash($value))];
         return $database[$id] !== $old;
     }

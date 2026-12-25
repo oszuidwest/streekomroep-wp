@@ -108,7 +108,7 @@ class BunnyClient
         return ($collection ?? json_decode(wp_remote_retrieve_body($this->request($url, ['name' => $name]))))->guid ?? null;
     }
 
-    /** Returns every video in the library by GUID. Throws when the list is incomplete or changes between two pages. */
+    /** Returns the videos in the library by GUID. Throws when the total changes or the number of videos is wrong after a page. */
     public function fetchLibrary(): array
     {
         // 1,000 is Bunny's maximum.
@@ -143,7 +143,7 @@ class BunnyClient
             if ($body->totalItems !== $total || count($data) !== $expected) {
                 throw new Exception(sprintf('Bunny list after page %d has %d of %d videos, expected %d of %d', $page, count($data), $body->totalItems, $expected, $total));
             }
-            // The page after a full last page must be empty, or the total is too low.
+            // After a full last page, look for more videos in case the total is too low.
         } while ($page * $body->itemsPerPage <= $total);
 
         return $data;
