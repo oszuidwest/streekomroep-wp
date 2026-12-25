@@ -61,9 +61,10 @@ namespace {
         return $name === 'bunny_cdn_library_id' ? 1 : 'x';
     }
 
+    /** Returns the rows as stored, which WordPress only does without a key. */
     function get_post_meta(int $id): array
     {
-        return [ZW_TV_META_VIDEOS => [$GLOBALS['database'][$id]]];
+        return func_num_args() === 1 ? [ZW_TV_META_VIDEOS => [$GLOBALS['database'][$id]]] : [];
     }
 
     /** Strips slashes and returns false when the database row stays the same, like WordPress. */
@@ -100,6 +101,7 @@ namespace {
         $answer->totalItems += $difference;
         return $answer;
     };
+    $withItems = fn (?array $items) => fn ($answer) => (object) (['items' => $items] + (array) $answer);
     $onLastPage = fn (callable $replace) => fn ($answer, $page) => $page === 3 ? $replace($answer) : $answer;
     // The library changes right after the first page.
     $changeTo = fn (string $list) => function ($answer) use ($list, $parse) {
@@ -120,9 +122,9 @@ namespace {
         'title with a backslash' => [$current, 'a3 b2 a2 x1 b1\\', null, $current, [], 3, [2]],
         'timeout' => [$old, $full, fn () => new WP_Error('http_request_failed', 'timed out'), $old, [], 1],
         'error on the last page' => [$old, $full, $onLastPage(fn ($answer) => ['response' => ['code' => 500], 'body' => json_encode($answer)]), $old, [], 3],
-        'answer without a list of videos' => [$old, $full, fn ($answer) => (object) (['items' => null] + (array) $answer), $old, [], 1],
-        'empty last page' => [$old, $full, $onLastPage(fn ($answer) => (object) (['items' => []] + (array) $answer)), $old, [], 3],
-        'same page every time' => [$old, $full, fn ($answer) => (object) (['items' => $parse('a3 b2')] + (array) $answer), $old, [], 2],
+        'answer without a list of videos' => [$old, $full, $withItems(null), $old, [], 1],
+        'empty last page' => [$old, $full, $onLastPage($withItems([])), $old, [], 3],
+        'same page every time' => [$old, $full, $withItems($parse('a3 b2')), $old, [], 2],
         'everything empty with a total of zero' => [$current, '', null, $current, [], 1],
         'total too high' => [$old, $full, $total(1), $old, [], 3],
         'total too low, at the end of a page' => [$old, $full, $total(-1), $old, [], 3],
