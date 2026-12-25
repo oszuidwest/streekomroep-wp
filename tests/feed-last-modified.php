@@ -17,6 +17,7 @@ $wp_query = new WP_Query();
 // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress core test double.
 $wp_post_types = [
     'post' => (object) ['publicly_queryable' => true, '_builtin' => true, 'public' => true],
+    'fragment' => (object) ['publicly_queryable' => true, '_builtin' => false, 'public' => true],
     'oembed_cache' => (object) ['publicly_queryable' => false, '_builtin' => true, 'public' => false],
 ];
 
@@ -63,6 +64,7 @@ $cases = [
     'edited' => [$new, fn () => $save('publish', 'publish')],
     'scheduled post went live' => [$new, fn () => $save('future', 'publish')],
     'trashed' => [$new, fn () => $save('publish', 'trash')],
+    'fragment made private' => [$new, fn () => $save('publish', 'private', 'fragment')],
     'deleted without the trash' => [$new, fn () => $delete('publish')],
     'draft saved' => [$old, fn () => $save('draft', 'draft')],
     'deleted from the trash' => [$old, fn () => $delete('trash')],
