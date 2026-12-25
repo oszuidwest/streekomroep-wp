@@ -31,6 +31,7 @@
       "@test:article-feed",
       "@test:post-content-sanitizer",
       "@test:video-collection",
+      "@test:episode-sync",
       "@test:imgproxy-format",
       "@test:fm-live",
       "@test:videojs-fallback",
@@ -47,6 +48,7 @@
     "test:responsive-images": "php tests/responsive-images.php",
     "test:post-content-sanitizer": "php tests/post-content-sanitizer.php",
     "test:video-collection": "php tests/video-collection.php",
+    "test:episode-sync": "php tests/episode-sync.php",
     "test:imgproxy-format": "php tests/imgproxy-format.php",
     "test:fm-live": "node --test tests/fm-live-player.mjs",
     "test:videojs-fallback": "node --test tests/videojs-fallback.mjs"
