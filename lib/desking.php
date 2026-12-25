@@ -85,24 +85,19 @@ add_action('init', function (): void {
     }
 });
 
-// The editor shows sketches and never reads content.rendered, so REST responses for editing leave the blocks out of it.
-// Yoast does need the blocks: it renders the content on wp_insert_post to collect the links and images in it.
-add_filter('rest_request_before_callbacks', function ($response, $handler, WP_REST_Request $request) {
-    $skip = static function (?string $html, array $block) use ($request): ?string {
-        $editing = $request['context'] === 'edit' && doing_filter('the_content') && !doing_action('wp_insert_post');
+// The editor shows sketches and never reads content.rendered, so the REST controllers leave it empty for the front page.
+// Only their own call is skipped: every other caller, such as Yoast collecting the links of the page, gets the blocks.
+add_filter('the_content', function (string $content): string {
+    if (!str_contains($content, '<!-- wp:streekomroep/')) {
+        return $content;
+    }
 
-        return $editing && str_starts_with((string) $block['blockName'], 'streekomroep/') ? '' : $html;
-    };
+    // The first three frames are this closure, WP_Hook::apply_filters() and apply_filters().
+    $caller = debug_backtrace(0, 4)[3] ?? null;
+    $editing = $caller && $caller['function'] === 'prepare_item_for_response' && $caller['args'][1]['context'] === 'edit';
 
-    add_filter('pre_render_block', $skip, 10, 2);
-    add_filter('rest_request_after_callbacks', static function ($response) use ($skip) {
-        remove_filter('pre_render_block', $skip);
-
-        return $response;
-    });
-
-    return $response;
-}, 10, 3);
+    return $editing ? '' : $content;
+}, 0);
 
 /** Primes attachment caches for one Desking block to avoid per-image database queries. */
 function zw_prime_front_page_caches(array $block): void
