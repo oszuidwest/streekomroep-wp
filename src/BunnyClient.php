@@ -81,19 +81,19 @@ class BunnyClient
         $response = $this->request('https://video.bunnycdn.com/library/' . $id->libraryId . '/videos/' . $id->videoId, timeout: 10);
         if ($response instanceof WP_Error) {
             // Without an answer, pages skip this library for a while instead of all waiting for the timeout.
-            // An error status does not count: it comes quickly and can concern one video.
+            // An error status does not count, because it can concern one video.
             set_transient(self::PAUSE_PREFIX . $id->libraryId, 1, 30);
             throw new Exception($response->get_error_message());
         }
 
         $code = wp_remote_retrieve_response_code($response);
         $video = $code === 200 ? json_decode($response['body']) : null;
-        if ($code !== 404 && !is_object($video)) {
+        if ($code !== 404 && !isset($video->status)) {
             throw new Exception('Unusable answer from the Bunny API, status ' . $code);
         }
 
         // Only finished videos are cached, so one that Bunny still encodes shows as soon as it is ready.
-        if (($video->status ?? null) === Video::STATUS_FINISHED) {
+        if ($video?->status === Video::STATUS_FINISHED) {
             set_transient(self::cacheKey($id), [VideoCollection::prepareForStorage($video), time() + DAY_IN_SECONDS], MONTH_IN_SECONDS);
         } else {
             delete_transient(self::cacheKey($id));

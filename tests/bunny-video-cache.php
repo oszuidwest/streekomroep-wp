@@ -178,9 +178,11 @@ namespace {
         'broken video' => [30, [5 => 500], fn () => $view(5), null, 1],
         'broken video, second view' => [0, [], fn () => $view(5), null, 1],
         'healthy video beside it' => [0, [6 => 'healthy'], fn () => $view(6), 'healthy', 1],
+        'copy due, empty object' => [DAY_IN_SECONDS, [6 => 200], fn () => $view(6), 'healthy', 1],
         'copy due, status 500' => [DAY_IN_SECONDS, [6 => 500], fn () => $view(6), 'healthy', 1],
         'still within the minute' => [MINUTE_IN_SECONDS - 1, [], fn () => $view(6), 'healthy', 0],
         'copy due, invalid JSON' => [1, [6 => 'invalid JSON'], fn () => $view(6), 'healthy', 1],
+        'copy renewed by the last attempt' => [MONTH_IN_SECONDS - 1, [], fn () => $view(6), 'healthy', 1],
         'expired copy' => [MONTH_IN_SECONDS + 1, [], fn () => $view(6), null, 1],
 
         'media job' => [0, [7 => 'ready'], fn () => $job(7, 7), true, 1],
