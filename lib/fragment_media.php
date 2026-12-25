@@ -21,8 +21,10 @@ function zw_fragment_sync_media(int $post_id): void
         $media_url = $video ? $video->getMP4Url() : $fragment->getAudioUrl();
     } catch (Throwable $error) {
         error_log('Failed to resolve media for fragment ' . $fragment->ID . ': ' . $error->getMessage());
-        // An enclosure of this video still holds. Without one, or with one of a replaced video, the retry below adds it.
+        // An enclosure of this video still holds until Bunny answers. The batch below skips it, so it needs its own retry.
+        // Without one, or with one of a replaced video, the batch adds it.
         if (str_contains((string) $fragment->raw_meta('enclosure'), basename($source_url))) {
+            wp_schedule_single_event(time() + 10 * MINUTE_IN_SECONDS, 'zw_fragment_sync_media', [$post_id]);
             return;
         }
 

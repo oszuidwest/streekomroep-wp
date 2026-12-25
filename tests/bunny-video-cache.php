@@ -34,7 +34,7 @@ namespace {
     ini_set('error_log', '/dev/null');
 
     $now = 1_000_000;
-    $transients = $meta = $bunny = [];
+    $transients = $meta = $bunny = $events = [];
     $calls = 0;
 
     function get_field(string $name, string $post_id): string
@@ -111,6 +111,11 @@ namespace {
         unset($GLOBALS['meta'][$key]);
     }
 
+    function wp_schedule_single_event(int $time, string $hook, array $args): void
+    {
+        $GLOBALS['events'][] = [$hook, $args];
+    }
+
     function register_rest_route(string $namespace, string $route, array $endpoints): void
     {
         $GLOBALS['endpoint'] = $endpoints[0]['callback'];
@@ -150,6 +155,14 @@ namespace {
         zw_fragment_sync_media(1);
         return isset($meta['enclosure']);
     };
+    // Runs what the media job left in WP-Cron, and returns whether the fragment has an enclosure afterwards.
+    $retry = function () use (&$events, &$meta) {
+        foreach (array_splice($events, 0) as [$hook, $args]) {
+            do_action_ref_array($hook, $args);
+        }
+
+        return isset($meta['enclosure']);
+    };
     // Another visitor opens the page while the first one waits for Bunny.
     $busy = function () use ($view, &$bunny) {
         $bunny[1] = 'new';
@@ -187,7 +200,10 @@ namespace {
 
         'media job' => [0, [7 => 'ready'], fn () => $job(7, 7), true, 1],
         'media job during an outage' => [0, [7 => 'timeout'], fn () => $job(7, 7), true, 1],
-        'media job for a replaced video during an outage' => [0, [], fn () => $job(7, 1), false, 1],
+        'retry, still an outage' => [0, [], $retry, true, 1],
+        'retry, video deleted' => [0, [7 => 404], $retry, false, 1],
+        'no retry left' => [0, [], $retry, false, 0],
+        'media job for a replaced video during an outage' => [0, [7 => 'timeout'], fn () => $job(7, 1), false, 1],
         'media job, deleted video' => [0, [7 => 404], fn () => $job(7, 7), false, 1],
     ];
     foreach ($steps as $name => [$seconds, $answers, $do, $expected, $expectedCalls]) {
