@@ -49,8 +49,8 @@ $cases = [
 $failures = [];
 foreach ($cases as $name => [$video, $expected, $date]) {
     $video = VideoCollection::prepareForStorage($video);
-    if ($video->_description !== $expected || $video->_broadcastDate !== $date) {
-        $failures[] = sprintf('%s: expected description %s with date %s, got %s with date %s', $name, json_encode($expected), json_encode($date), json_encode($video->_description), json_encode($video->_broadcastDate));
+    if ($video->_description !== $expected || $video->_broadcastDate !== $date || $video->_broadcastTimestamp !== ($date ? strtotime($date) : null)) {
+        $failures[] = sprintf('%s: expected description %s with date %s, got %s with date %s and timestamp %s', $name, json_encode($expected), json_encode($date), json_encode($video->_description), json_encode($video->_broadcastDate), json_encode($video->_broadcastTimestamp));
     }
 }
 

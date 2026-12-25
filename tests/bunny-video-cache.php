@@ -111,9 +111,12 @@ namespace {
         unset($GLOBALS['meta'][$key]);
     }
 
+    // Keeps only events of ten minutes from now: sooner would keep asking a Bunny that is down.
     function wp_schedule_single_event(int $time, string $hook, array $args): void
     {
-        $GLOBALS['events'][] = [$hook, $args];
+        if (round(($time - time()) / MINUTE_IN_SECONDS) === 10.0) {
+            $GLOBALS['events'][] = [$hook, $args];
+        }
     }
 
     function register_rest_route(string $namespace, string $route, array $endpoints): void
