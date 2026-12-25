@@ -58,26 +58,27 @@ $last_modified = fn (string $timezone = 'GMT', string $post_type = 'any', string
 
 check('no change yet, so core looks the date up', false, $last_modified());
 
-foreach (
-    [
-        'published' => [true, fn () => $save(null, 'publish')],
-        'edited' => [true, fn () => $save('publish', 'publish')],
-        'scheduled post went live' => [true, fn () => $save('future', 'publish')],
-        'trashed' => [true, fn () => $save('publish', 'trash')],
-        'deleted without the trash' => [true, fn () => $delete('publish')],
-        'draft saved' => [false, fn () => $save('draft', 'draft')],
-        'deleted from the trash' => [false, fn () => $delete('trash')],
-        'oEmbed cache saved' => [false, fn () => $save(null, 'publish', 'oembed_cache')],
-    ] as $name => [$changes, $change]
-) {
-    // Autoloaded: a request has to read the date before it reads the posts.
-    $old = ['value' => '2026-01-01 12:00:00', 'autoload' => true];
+// Autoloaded: a request has to read the date before it reads the posts.
+$old = ['value' => '2026-01-01 12:00:00', 'autoload' => true];
+$new = ['value' => '2026-01-02 12:00:00', 'autoload' => true];
+$cases = [
+    'published' => [$new, fn () => $save(null, 'publish')],
+    'edited' => [$new, fn () => $save('publish', 'publish')],
+    'scheduled post went live' => [$new, fn () => $save('future', 'publish')],
+    'trashed' => [$new, fn () => $save('publish', 'trash')],
+    'deleted without the trash' => [$new, fn () => $delete('publish')],
+    'draft saved' => [$old, fn () => $save('draft', 'draft')],
+    'deleted from the trash' => [$old, fn () => $delete('trash')],
+    'oEmbed cache saved' => [$old, fn () => $save(null, 'publish', 'oembed_cache')],
+];
+foreach ($cases as $name => [$expected, $change]) {
     $options = ['zw_last_post_modified' => $old];
     $change();
-    check($name, $changes ? ['value' => '2026-01-02 12:00:00', 'autoload' => true] : $old, $options['zw_last_post_modified']);
+    check($name, $expected, $options['zw_last_post_modified']);
 }
 
-check('feed', '2026-01-01 12:00:00', $last_modified());
+$options = ['zw_last_post_modified' => $old];
+check('feed', $old['value'], get_lastpostmodified('GMT'));
 check('other timezone', false, $last_modified('blog'));
 check('one post type', false, $last_modified('GMT', 'post'));
 check('date from another plugin', '2025-01-01 12:00:00', $last_modified('GMT', 'any', '2025-01-01 12:00:00'));
