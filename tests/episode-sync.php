@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Tests that the episode sync follows Bunny, but removes nothing on an incomplete answer and writes nothing without a change.
+ * Tests that the episode sync follows Bunny, changes nothing on an incomplete list and writes nothing without a change.
  *
  * Run with: composer test:episode-sync
  */
@@ -41,21 +41,18 @@ namespace {
             return $this->collection;
         }
     }, [1, 2, 3], ['a', 'b', '']);
-    [$library, $fault, $requests, $database, $writes, $resets, $purged] = [[], null, [], [], 0, 0, []];
 
     /** Bunny with two videos per page. $fault can change or replace an answer. */
     function wp_remote_request(string $url, array $args): mixed
     {
         global $library, $fault, $requests;
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
-        $requests[] = $query + ['timeout' => $args['timeout']];
-        if (count($requests) > 20) {
-            throw new Error('the listing does not end');
+        if (++$requests > 9 || $query['itemsPerPage'] !== '1000' || $args['timeout'] !== 10) {
+            throw new Error('unexpected request: ' . json_encode([$requests, $query, $args['timeout']]));
         }
 
-        $videos = array_values(array_filter($library, fn ($video) => in_array($query['collection'], ['', $video->collectionId], true)));
-        $answer = (object) ['totalItems' => count($videos), 'items' => array_slice($videos, 2 * $query['page'] - 2, 2)];
-        $answer = $fault ? $fault($answer, $query) : $answer;
+        $answer = (object) ['totalItems' => count($library), 'items' => array_slice($library, 2 * $query['page'] - 2, 2)];
+        $answer = $fault ? $fault($answer, (int) $query['page']) : $answer;
         return $answer instanceof stdClass ? ['response' => ['code' => 200], 'body' => json_encode($answer)] : $answer;
     }
 
@@ -64,19 +61,17 @@ namespace {
         return $name === 'bunny_cdn_library_id' ? 1 : 'x';
     }
 
-    function get_post_meta(int $id, string $key = '', bool $single = false): mixed
+    function get_post_meta(int $id): array
     {
-        global $database;
-        return $key ? unserialize($database[$id]) : [ZW_TV_META_VIDEOS => [$database[$id]]];
+        return [ZW_TV_META_VIDEOS => [$GLOBALS['database'][$id]]];
     }
 
     /** Strips slashes and returns false when the database row stays the same, like WordPress. */
-    function update_post_meta(int $id, string $key, mixed $value): bool
+    function update_post_meta(int $id, string $key, array $value): bool
     {
-        global $database, $writes;
-        $writes++;
-        $old = $database[$id];
-        $database[$id] = serialize(wp_unslash($value));
+        global $database, $written;
+        $written[] = $id;
+        [$old, $database[$id]] = [$database[$id], serialize(wp_unslash($value))];
         return $database[$id] !== $old;
     }
 
@@ -93,107 +88,70 @@ namespace {
     });
     require __DIR__ . '/../lib/episode_sync.php';
 
-    // 'a2 b1*' is video 2 of collection a and video 1 of collection b, with an edited title.
+    // 'a2 b1* x1' is video 2 of collection a, video 1 of collection b with a star in its title, and a video without a collection.
     $parse = fn (string $list) => array_map(fn (string $video) => (object) [
         'guid' => substr($video, 0, 2),
-        'title' => str_ends_with($video, '*') ? 'Nieuw' : 'Aflevering',
+        'title' => 'Aflevering' . substr($video, 2),
         'views' => rand(),
-        'collectionId' => $video[0],
+        'collectionId' => $video[0] === 'x' ? null : $video[0],
     ], array_filter(explode(' ', $list)));
-    $serialize = fn (array $videos) => serialize(array_map(Streekomroep\VideoCollection::prepareForStorage(...), $videos));
-    $print = fn (string $row) => implode(' ', array_map(fn ($video) => $video->guid . ($video->title === 'Nieuw' ? '*' : ''), unserialize($row)));
+    $serialize = fn (string $list) => serialize(array_map(Streekomroep\VideoCollection::prepareForStorage(...), $parse($list)));
 
-    $on = fn (string $collection, int $page, callable $change) => fn ($answer, $query) => $query['collection'] === $collection && (int) $query['page'] === $page ? $change($answer) : $answer;
-    $empty = function ($answer) {
-        $answer->items = [];
-        return $answer;
-    };
-    $serverError = fn () => ['response' => ['code' => 500], 'body' => '{}'];
-    $count = fn (int $difference) => function ($answer) use ($difference) {
+    $total = fn (int $difference) => function ($answer) use ($difference) {
         $answer->totalItems += $difference;
         return $answer;
     };
-    $withoutCollections = function ($answer, $query) {
-        if ($query['collection'] === '') {
-            $answer->items = array_map(fn ($video) => array_diff_key((array) $video, ['collectionId' => 0]), $answer->items);
-        }
+    $onLastPage = fn (callable $replace) => fn ($answer, $page) => $page === 3 ? $replace($answer) : $answer;
+    // The library changes right after the first page.
+    $changeTo = fn (string $list) => function ($answer) use ($list, $parse) {
+        $GLOBALS['library'] = $parse($list);
         return $answer;
     };
-    $change = fn (string $list) => function ($answer) use ($list, $parse) {
-        // The next page and later lists show the new library.
-        $GLOBALS['library'] = $parse($list);
+    $withoutCollections = function ($answer) {
+        array_walk($answer->items, fn ($video) => $video->collectionId = null);
         return $answer;
     };
 
     $full = 'a3 b2 a2 x1 b1 a1';
-    $before = ['a3 a2 a1', 'b2 b1'];
+    $current = ['a3 a2 a1', 'b2 b1'];
+    $old = ['a2 a1', 'b2 b1'];
     $cases = [
-        // name => [stored before, library, fault, stored after, purged shows, writes, requests]
-        'nothing changed' => [$before, $full, null, $before, [], 0, 3],
-        'new video' => [['a2 a1', 'b2 b1'], $full, null, $before, [1], 1, 3],
-        'edited title' => [$before, 'a3 b2 a2 x1 b1* a1', null, ['a3 a2 a1', 'b2 b1*'], [2], 1, 3],
-        'deleted video' => [$before, 'a3 b2 x1 b1 a1', null, ['a3 a1', 'b2 b1'], [1], 1, 4],
-        'moved video' => [['a3 a2 a1', 'b2'], 'a3 b2 x1 b1 a1', null, ['a3 a1', 'b2 b1'], [1, 2], 2, 4],
-        'emptied collection' => [$before, 'a3 a2 x1 a1', null, ['a3 a2 a1', ''], [2], 1, 3],
-        'empty first page' => [$before, $full, $on('', 1, $empty), $before, [], 0, 4],
-        'empty later page' => [$before, $full, $on('', 2, $empty), $before, [], 0, 5],
-        'every answer empty with a total of zero' => [$before, $full, fn () => (object) ['totalItems' => 0, 'items' => []], $before, [], 0, 1],
-        'error on the last page' => [['a2 a1', 'b2 b1'], $full, $on('', 3, $serverError), ['a2 a1', 'b2 b1'], [], 0, 3],
-        'timeout' => [['a2 a1', 'b2 b1'], $full, fn () => new WP_Error('http_request_failed', 'timed out'), ['a2 a1', 'b2 b1'], [], 0, 1],
-        'no collection IDs in the library' => [$before, $full, $withoutCollections, $before, [], 0, 6],
-        // A total that stays one too high or too low does not stop the sync.
-        'library total too high' => [['a2 a1', 'b3 b2 b1'], $full, fn ($answer, $query) => $query['collection'] ? $answer : $count(1)($answer), $before, [1, 2], 2, 5],
-        'every total too high' => [['a2 a1', 'b3 b2 b1'], $full, $count(1), ['a3 a2 a1', 'b3 b2 b1'], [1], 1, 6],
-        'library total too low' => [['a2 a1', 'b2 b1'], $full, fn ($answer, $query) => $query['collection'] ? $answer : $count(-1)($answer), $before, [1], 1, 3],
-        // The library changes right after the first page.
-        'upload between two pages' => [$before, $full, $on('', 1, $change('a4 ' . $full)), $before, [], 0, 4],
-        'deletion between two pages' => [$before, $full, $on('', 1, $change('b2 a2 x1 b1 a1')), ['a2 a1', 'b2 b1'], [1], 1, 5],
-        'own list fails after a deletion' => [$before, 'a4 b2 a2 x1 b1 a1', $on('a', 1, $serverError), ['a3 a2 a1 a4', 'b2 b1'], [1], 1, 4],
-        'deletion between two pages of the own list' => [['a4 a3 a2 a1', 'b2 b1'], 'a4 a3 b2 b1 a1', $on('a', 1, $change('a3 b2 b1 a1')), ['a4 a3 a2 a1', 'b2 b1'], [], 0, 5],
+        // name => [stored before, library, fault, stored after, changed shows, requests, written shows if not the same]
+        'nothing changed' => [$current, $full, null, $current, [], 3],
+        'new video' => [$old, $full, null, $current, [1], 3],
+        'edited title' => [$current, 'a3 b2 a2 x1 b1* a1', null, ['a3 a2 a1', 'b2 b1*'], [2], 3],
+        'deleted video' => [$current, 'a3 b2 x1 b1 a1', null, ['a3 a1', 'b2 b1'], [1], 3],
+        'moved video' => [['a3 a2 a1', 'b2'], $full, null, $current, [2], 3],
+        'emptied collection' => [$current, 'a3 a2 x1 a1', null, ['a3 a2 a1', ''], [2], 2],
+        'title with a backslash' => [$current, 'a3 b2 a2 x1 b1\\ a1', null, $current, [], 3, [2]],
+        'timeout' => [$old, $full, fn () => new WP_Error('http_request_failed', 'timed out'), $old, [], 1],
+        'error on the last page' => [$old, $full, $onLastPage(fn ($answer) => ['response' => ['code' => 500], 'body' => json_encode($answer)]), $old, [], 3],
+        'empty last page' => [$old, $full, $onLastPage(fn () => (object) ['totalItems' => 6, 'items' => []]), $old, [], 3],
+        'same page every time' => [$old, $full, fn ($answer) => (object) ['totalItems' => 6, 'items' => $parse('a3 b2')], $old, [], 2],
+        'everything empty with a total of zero' => [$current, '', null, $current, [], 1],
+        'total too high' => [$old, $full, $total(1), $old, [], 4],
+        'total too low' => [$old, $full, $total(-1), $old, [], 3],
+        'upload between two pages' => [$old, $full, $changeTo('a4 ' . $full), $old, [], 2],
+        'deletion between two pages' => [$old, $full, $changeTo('b2 a2 x1 b1 a1'), $old, [], 2],
+        'upload and deletion between two pages' => [$old, $full, $changeTo('a4 a3 b2 a2 x1 b1'), $old, [], 4],
+        'no collections in the answers' => [$old, $full, $withoutCollections, $old, [], 3],
     ];
-
-    $failures = [];
-    foreach ($cases as $name => [$stored, $now, $fault, $after, $expectedPurges, $expectedWrites, $expectedRequests]) {
-        $database = [1 => $serialize($parse($stored[0])), $serialize($parse($stored[1])), 'a:0:{}'];
-        [$library, $requests, $writes, $resets, $purged] = [$parse($now), [], 0, 0, []];
-        try {
-            zw_project_cron();
-            $actual = [[$print($database[1]), $print($database[2])], $purged, $writes, count($requests)];
-        } catch (Error $exception) {
-            $actual = $exception->getMessage();
-        }
-
-        $expected = [$after, $expectedPurges, $expectedWrites, $expectedRequests];
-        if ($actual !== $expected || $resets !== count($expectedPurges)) {
-            $failures[] = sprintf('%s: expected %s, got %s with %d catch-up resets', $name, json_encode($expected), json_encode($actual), $resets);
+    $failed = false;
+    foreach ($cases as $name => $case) {
+        [$before, $now, $fault, $after, $changed, $expectedRequests] = $case;
+        $database = [1 => $serialize($before[0]), $serialize($before[1]), 'a:0:{}'];
+        [$library, $requests, $written, $purged, $resets] = [$parse($now), 0, [], [], 0];
+        do_action('zw_10mins');
+        $actual = [$database, $written, $purged, $resets, $requests];
+        if ($actual !== [[1 => $serialize($after[0]), $serialize($after[1]), 'a:0:{}'], $case[6] ?? $changed, $changed, count($changed), $expectedRequests]) {
+            $failed = true;
+            fwrite(STDERR, $name . ': got ' . json_encode($actual) . PHP_EOL);
         }
     }
 
-    [$library, $fault, $requests, $database] = [$parse($full), null, [], [1 => 'a:0:{}', 'a:0:{}', 'a:0:{}']];
-    zw_project_cron();
-    if ($database[1] !== $serialize($parse('a3 a2 a1'))) {
-        $failures[] = 'stored value: expected a plain list in the order of Bunny, got ' . $database[1];
-    }
-    if ($requests[0]['itemsPerPage'] !== '1000' || $requests[0]['timeout'] > 20) {
-        $failures[] = 'request: expected 1000 items in at most 20 seconds, got ' . json_encode($requests[0]);
-    }
-
-    $client = new Streekomroep\BunnyClient(new Streekomroep\BunnyCredentials(1, 'x', 'x'));
-    $requests = [];
-    $client->fetchCollection('b', microtime(true) + 4.5);
-    try {
-        $client->fetchCollection('b', microtime(true) - 1);
-    } catch (Exception) {
-        // Expected: after the deadline there are no more requests.
-    }
-    if (array_column($requests, 'timeout') !== [5]) {
-        $failures[] = 'deadline: expected one request with a timeout of 5 seconds, got ' . json_encode(array_column($requests, 'timeout'));
-    }
-
-    if ($failures) {
-        fwrite(STDERR, implode(PHP_EOL, $failures) . PHP_EOL);
+    if ($failed) {
         exit(1);
     }
 
-    echo 'OK: the episode sync follows Bunny, keeps episodes on an incomplete answer and only writes changes' . PHP_EOL;
+    echo 'OK: the episode sync follows Bunny, keeps all episodes on an incomplete list and only writes changes' . PHP_EOL;
 }

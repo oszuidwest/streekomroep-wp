@@ -108,43 +108,16 @@ class BunnyClient
         return ($collection ?? json_decode(wp_remote_retrieve_body($this->request($url, ['name' => $name]))))->guid ?? null;
     }
 
-    /** Returns the videos of a collection, keyed by GUID. Throws when Bunny sends fewer videos than it counts. */
-    public function fetchCollection(string $collectionId, float $deadline): array
+    /** Returns every video in the library. Throws when the list is incomplete or changes between two pages. */
+    public function fetchLibrary(): array
     {
-        $listing = $this->listVideos($collectionId, $deadline);
-        $videos = array_column(iterator_to_array($listing, false), null, 'guid');
-        if (count($videos) < $listing->getReturn()) {
-            throw new Exception(sprintf('Bunny sent %d of %d videos of collection %s', count($videos), $listing->getReturn(), $collectionId));
-        }
-
-        return $videos;
-    }
-
-    /**
-     * Yields the videos of a collection, or of the whole library without one, newest first.
-     *
-     * @param float $deadline Timestamp to give up at.
-     * @return \Generator<int, object, mixed, int> Returns the number of videos Bunny counts.
-     */
-    public function listVideos(string $collectionId, float $deadline): \Generator
-    {
-        $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos';
-        $query = [
-            'itemsPerPage' => 1000, // Bunny's maximum.
-            'collection' => $collectionId,
-        ];
+        // 1,000 is Bunny's maximum.
+        $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos?itemsPerPage=1000&page=';
 
         $page = 1;
-        $seen = 0;
-        $total = 0;
+        $data = [];
         while (true) {
-            $timeout = (int) ceil(min(20, $deadline - microtime(true)));
-            if ($timeout <= 0) {
-                throw new Exception('No time left to list the videos at Bunny');
-            }
-
-            $query['page'] = $page;
-            $response = $this->request($url . '?' . build_query($query), timeout: $timeout);
+            $response = $this->request($url . $page, timeout: 10);
             if ($response instanceof WP_Error) {
                 throw new Exception($response->get_error_message());
             }
@@ -163,13 +136,16 @@ class BunnyClient
                 throw new Exception('Invalid data returned by the Bunny API');
             }
 
-            yield from $body->items;
-            $seen += count($body->items);
-            // A video deleted between two pages lowers the total and hides another one, so the highest total counts.
-            $total = max($total, $body->totalItems);
-            // The total can be too high, so an empty page also ends the list.
-            if (!$body->items || $seen >= $total) {
-                return $total;
+            // A video that is added or deleted meanwhile moves another one to a different page, so it could be missed.
+            $total ??= $body->totalItems;
+            $known = count($data);
+            $data += array_column($body->items, null, 'guid');
+            if (count($data) === $known || $body->totalItems !== $total || count($data) > $total) {
+                throw new Exception(sprintf('Incomplete list from the Bunny API: %d of %d videos', count($data), $body->totalItems));
+            }
+
+            if (count($data) === $total) {
+                return $data;
             }
 
             $page++;
