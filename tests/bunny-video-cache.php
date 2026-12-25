@@ -153,8 +153,8 @@ namespace {
         return $endpoint($request)['state'];
     };
     // Runs the media job for a fragment that has an enclosure of video $old, and returns whether it has one afterwards.
-    $job = function (int $video, int $old) use ($guid, $url, &$meta) {
-        $meta = ['fragment_type' => 'Video', 'fragment_url' => $url($video), 'enclosure' => 'https://cdn/' . $guid($old) . '/play_720p.mp4'];
+    $job = function (int $video, int $old, string $space = '') use ($guid, $url, &$meta) {
+        $meta = ['fragment_type' => 'Video', 'fragment_url' => $url($video) . $space, 'enclosure' => 'https://cdn/' . $guid($old) . '/play_720p.mp4'];
         zw_fragment_sync_media(1);
         return isset($meta['enclosure']);
     };
@@ -183,6 +183,8 @@ namespace {
         'encoded right after' => [0, [2 => 'ready'], fn () => $view(2), 'ready', 1],
         'panel' => [0, [2 => 'changed'], fn () => $panel(2), 'ready', 1],
 
+        'same details from Bunny and from the copy' => [0, [8 => 'same'], fn () => VideoRenderer::resolveVideo($url(8)) == VideoRenderer::resolveVideo($url(8)), true, 1],
+
         'second copy' => [0, [3 => 'copy'], fn () => $view(3), 'copy', 1],
         'outage, copy due' => [MONTH_IN_SECONDS - 1, [2 => 'timeout', 3 => 'timeout', 4 => 'timeout'], fn () => $view(2), 'changed', 1],
         'outage, next copy due' => [0, [], fn () => $view(3), 'copy', 0],
@@ -206,6 +208,7 @@ namespace {
         'retry, still an outage' => [0, [], $retry, true, 1],
         'retry, video deleted' => [0, [7 => 404], $retry, false, 1],
         'no retry left' => [0, [], $retry, false, 0],
+        'media job during an outage, space behind the link' => [0, [7 => 'timeout'], fn () => $job(7, 7, ' '), true, 1],
         'media job for a replaced video during an outage' => [0, [7 => 'timeout'], fn () => $job(7, 1), false, 1],
         'media job, deleted video' => [0, [7 => 404], fn () => $job(7, 7), false, 1],
     ];
