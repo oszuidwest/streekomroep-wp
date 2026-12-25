@@ -27,3 +27,5 @@ function zw_store_last_post_modified(int $post_id, WP_Post $post, bool $update =
 add_action('wp_after_insert_post', 'zw_store_last_post_modified', 10, 4);
 // Deleting a post without the trash saves nothing.
 add_action('after_delete_post', 'zw_store_last_post_modified', 10, 2);
+// Another theme does not store changes, so the date would be too old when this one comes back.
+add_action('switch_theme', fn () => delete_option('zw_last_post_modified'));

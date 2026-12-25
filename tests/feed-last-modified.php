@@ -32,6 +32,11 @@ function update_option(string $name, mixed $value, ?bool $autoload = null): bool
     return true;
 }
 
+function delete_option(string $name): void
+{
+    unset($GLOBALS['options'][$name]);
+}
+
 function current_time(string $type, bool $gmt = false): string
 {
     return $gmt && $type === 'mysql' ? '2026-01-02 12:00:00' : 'not a GMT date';
@@ -77,8 +82,8 @@ foreach ($cases as $name => [$expected, $change]) {
 }
 
 $wp_query->is_feed = true;
-$options = [];
-check('no change yet, so core looks the date up', false, $last_modified());
+do_action('switch_theme');
+check('no change yet or another theme since, so core looks the date up', false, $last_modified());
 check('a read stores nothing', [], $options);
 $save(null, 'publish');
 check('first change', $new, $options['zw_last_post_modified'] ?? null);
