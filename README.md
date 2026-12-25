@@ -27,9 +27,7 @@ To work on the theme outside Docker:
 ```bash
 composer install
 npm install
-npm run build:fonts
-npm run build:videojs
-npm run build:editor
+npm run build
 npm run watch:tailwind
 ```
 

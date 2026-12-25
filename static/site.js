@@ -1,14 +1,7 @@
-// Keep the theme toggle controls aligned with the dark class, which static/dark-mode.js sets first.
-function initDarkMode() {
-    const dark = document.documentElement.classList.contains('dark');
-    document.getElementById('themeLightBtn').hidden = !dark;
-    document.getElementById('themeDarkBtn').hidden = dark;
-}
-
+// static/dark-mode.js sets the dark class first. The class also decides which of the two buttons shows.
 document.querySelectorAll('[data-theme]').forEach(function (button) {
     button.onclick = function () {
         document.documentElement.classList.toggle('dark', button.dataset.theme === 'dark');
-        initDarkMode();
         try {
             localStorage.theme = button.dataset.theme;
         } catch {
@@ -16,7 +9,6 @@ document.querySelectorAll('[data-theme]').forEach(function (button) {
         }
     };
 });
-initDarkMode();
 
 // Share paging and disabled-state handling across every horizontal carousel.
 const SCROLLER_TOLERANCE = 4;

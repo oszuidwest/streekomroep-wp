@@ -1,13 +1,10 @@
 // Runs inline in the head, before the first paint. static/site.js runs at the end of the
 // body, which is too late: a visitor in dark mode would first see a light page.
-{
-    let theme;
-    try {
-        theme = localStorage.theme;
-    } catch {
-        // Storage is blocked: follow the system preference.
+document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches);
+try {
+    if ('theme' in localStorage) {
+        document.documentElement.classList.toggle('dark', localStorage.theme === 'dark');
     }
-    const dark = theme === 'dark'
-        || (theme === undefined && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.classList.toggle('dark', dark);
+} catch {
+    // Storage is blocked: keep the system preference.
 }
