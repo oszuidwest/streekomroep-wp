@@ -85,6 +85,21 @@ add_action('init', function (): void {
     }
 });
 
+// The editor shows sketches and never reads content.rendered, so the REST controllers leave it empty for the front page.
+// Core then also skips its second render, in insert_hooked_blocks_into_rest_response(). Only the call of the controllers
+// is skipped: every other caller, such as Yoast collecting the links of the page, gets the blocks.
+add_filter('the_content', function (string $content): string {
+    if (!str_contains($content, '<!-- wp:streekomroep/')) {
+        return $content;
+    }
+
+    // The first three frames are this closure, WP_Hook::apply_filters() and apply_filters().
+    $caller = debug_backtrace(0, 4)[3] ?? null;
+    $editing = $caller && $caller['function'] === 'prepare_item_for_response' && $caller['args'][1]['context'] === 'edit';
+
+    return $editing ? '' : $content;
+}, 0);
+
 /** Primes attachment caches for one Desking block to avoid per-image database queries. */
 function zw_prime_front_page_caches(array $block): void
 {
