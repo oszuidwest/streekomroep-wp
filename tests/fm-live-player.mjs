@@ -687,6 +687,30 @@ test('reconnecting within the grace period keeps the current track', () => {
     assert.equal(harness.mediaSession.metadata.title, 'Testtitel');
 });
 
+test('the reconnect delay grows until a connection reports or lasts', () => {
+    const {FakeWebSocket: {instances}, advance} = createHarness();
+    const expectReconnectAfter = (seconds, beforeClose) => {
+        const attempts = instances.length;
+        const socket = instances.at(-1);
+        socket.dispatch('open');
+        beforeClose?.(socket);
+        socket.close();
+
+        advance(seconds * 1000 - 1);
+        assert.equal(instances.length, attempts, `reconnected before ${seconds} s`);
+        advance(1);
+        assert.equal(instances.length, attempts + 1, `did not reconnect after ${seconds} s`);
+    };
+
+    for (const seconds of [1, 2, 4, 8, 16, 30, 30]) {
+        expectReconnectAfter(seconds);
+    }
+    expectReconnectAfter(1, (socket) => socket.message({artist: 'Testartiest', title: 'Testtitel'}));
+    expectReconnectAfter(2, () => advance(29999));
+    expectReconnectAfter(4, (socket) => socket.message(null));
+    expectReconnectAfter(1, () => advance(30000));
+});
+
 test('background playback keeps the lock screen on the WebSocket and clears it after an outage', () => {
     const harness = createHarness({withHls: false, withHlsSource: false});
     harness.button.click();
