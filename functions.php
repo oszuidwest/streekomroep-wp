@@ -43,6 +43,13 @@ if (!class_exists('Yoast\WP\SEO\Main')) {
 
 
 add_filter('pre_oembed_result', fn ($default, $url) => \Streekomroep\VideoRenderer::renderFromUrl($url) ?: $default, 10, 2);
+// Saving a post refreshes its Bunny videos, so the purged page shows a thumbnail that was just changed in Bunny.
+add_action('save_post', function (int $post_id, WP_Post $post) {
+    $urls = wp_extract_urls($post->post_content . ' ' . get_post_meta($post_id, 'fragment_url', true));
+    foreach (array_filter(array_map(\Streekomroep\BunnyClient::parseUrl(...), $urls)) as $id) {
+        \Streekomroep\BunnyClient::expireVideo($id);
+    }
+}, 10, 2);
 add_filter('content_save_pre', 'zw_normalize_bunny_url');
 
 function zw_normalize_bunny_url($value)

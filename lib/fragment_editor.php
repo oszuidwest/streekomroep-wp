@@ -34,7 +34,12 @@ add_action('rest_api_init', function () {
             'permission_callback' => $can_edit,
             'args' => ['url' => ['type' => 'string', 'required' => true]],
             'callback' => function (WP_REST_Request $request) {
-                $video = VideoRenderer::resolveVideo($request['url']);
+                try {
+                    $video = VideoRenderer::resolveVideo($request['url'], fresh: true);
+                } catch (Exception) {
+                    $video = null;
+                }
+
                 $state = match (true) {
                     !$video => 'unknown',
                     $video->isAvailable() => 'ready',

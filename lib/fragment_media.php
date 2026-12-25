@@ -16,10 +16,16 @@ function zw_fragment_sync_media(int $post_id): void
 
     $source_url = $fragment->raw_meta('fragment_url');
     try {
-        $video = $fragment->getVideo();
+        // Fresh, so the pages purged below find the finished video in the cache.
+        $video = $fragment->getVideo(fresh: true);
         $media_url = $video ? $video->getMP4Url() : $fragment->getAudioUrl();
     } catch (Throwable $error) {
         error_log('Failed to resolve media for fragment ' . $fragment->ID . ': ' . $error->getMessage());
+        // An enclosure of this video still holds. Without one, or with one of a replaced video, the retry below adds it.
+        if (str_contains((string) $fragment->raw_meta('enclosure'), basename($source_url))) {
+            return;
+        }
+
         $video = null;
         $media_url = null;
     }

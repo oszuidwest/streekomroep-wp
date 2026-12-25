@@ -26,6 +26,7 @@
     "security": "composer audit --locked --no-interaction",
     "test": [
       "@test:templates",
+      "@test:bunny-video-cache",
       "@test:responsive-images",
       "@test:search",
       "@test:article-feed",
@@ -45,6 +46,7 @@
     "test:article-feed": "php tests/article-feed.php",
     "test:templates": "php tests/template-escaping.php",
     "test:responsive-images": "php tests/responsive-images.php",
+    "test:bunny-video-cache": "php tests/bunny-video-cache.php",
     "test:post-content-sanitizer": "php tests/post-content-sanitizer.php",
     "test:video-collection": "php tests/video-collection.php",
     "test:imgproxy-format": "php tests/imgproxy-format.php",
