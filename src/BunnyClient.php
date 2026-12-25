@@ -50,9 +50,9 @@ class BunnyClient
     }
 
     /**
-     * Returns a video for a page, or null when there is nothing to play.
+     * Returns the details of a video for a page, also while Bunny still encodes it.
      *
-     * Finished videos come from the cache for a day. The copy stays a month, so players keep working while Bunny is down.
+     * Pages refresh a finished video after a day. Each attempt keeps the copy for another month, for when Bunny is down.
      */
     public function cachedVideo(BunnyVideoId $id): ?object
     {

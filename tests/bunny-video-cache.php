@@ -45,7 +45,7 @@ namespace {
     function get_transient(string $key): mixed
     {
         [$value, $expires] = $GLOBALS['transients'][$key] ?? [false, 0];
-        return $expires > $GLOBALS['now'] ? $value : false;
+        return $expires >= $GLOBALS['now'] ? $value : false;
     }
 
     function set_transient(string $key, mixed $value, int $ttl): void
@@ -61,6 +61,11 @@ namespace {
     // $bunny holds an answer per video: 'timeout', a status code, 'invalid JSON', 'encoding' or the title of a finished video.
     function wp_remote_request(string $url, array $args): array|WP_Error
     {
+        if ($args['timeout'] !== 10) {
+            fwrite(STDERR, 'Expected a 10-second Bunny video timeout' . PHP_EOL);
+            exit(1);
+        }
+
         $GLOBALS['calls']++;
         $answer = $GLOBALS['bunny'][(int) substr($url, -12)];
         $answer = $answer instanceof Closure ? $answer() : $answer;
@@ -132,8 +137,8 @@ namespace {
         }
     };
     $guid = fn (int $video) => sprintf('00000000-0000-4000-8000-%012d', $video);
-    $url = fn (int $video) => 'https://player.mediadelivery.net/play/1/' . $guid($video);
-    $view = fn (int $video) => VideoRenderer::resolveVideo($url($video))?->getName();
+    $url = fn (int $video, int $library = 1) => 'https://player.mediadelivery.net/play/' . $library . '/' . $guid($video);
+    $view = fn (int $video, int $library = 1) => VideoRenderer::resolveVideo($url($video, $library))?->getName();
     $panel = function (int $video) use ($url, $endpoint) {
         $request = new WP_REST_Request();
         $request['url'] = $url($video);
@@ -163,36 +168,35 @@ namespace {
         'panel' => [0, [2 => 'changed'], fn () => $panel(2), 'ready', 1],
 
         'second copy' => [0, [3 => 'copy'], fn () => $view(3), 'copy', 1],
-        'outage, copy due' => [DAY_IN_SECONDS, [2 => 'timeout', 3 => 'timeout', 4 => 'timeout'], fn () => $view(2), 'changed', 1],
+        'outage, copy due' => [MONTH_IN_SECONDS - 1, [2 => 'timeout', 3 => 'timeout', 4 => 'timeout'], fn () => $view(2), 'changed', 1],
         'outage, next copy due' => [0, [], fn () => $view(3), 'copy', 0],
-        'outage, no copy' => [0, [], fn () => $view(4), null, 0],
+        'outage, other library' => [0, [2 => 'other'], fn () => $view(2, 2), 'other', 1],
         'outage, panel' => [0, [], fn () => $panel(4), 'unknown', 1],
-        '30 seconds later' => [30, [4 => 'back'], fn () => $view(4), 'back', 1],
+        'outage, no copy' => [30, [], fn () => $view(4), null, 0],
+        'after the pause' => [1, [4 => 'back'], fn () => $view(4), 'back', 1],
 
         'broken video' => [30, [5 => 500], fn () => $view(5), null, 1],
         'broken video, second view' => [0, [], fn () => $view(5), null, 1],
         'healthy video beside it' => [0, [6 => 'healthy'], fn () => $view(6), 'healthy', 1],
         'copy due, status 500' => [DAY_IN_SECONDS, [6 => 500], fn () => $view(6), 'healthy', 1],
-        'copy due, invalid JSON' => [MINUTE_IN_SECONDS, [6 => 'invalid JSON'], fn () => $view(6), 'healthy', 1],
+        'still within the minute' => [MINUTE_IN_SECONDS - 1, [], fn () => $view(6), 'healthy', 0],
+        'copy due, invalid JSON' => [1, [6 => 'invalid JSON'], fn () => $view(6), 'healthy', 1],
+        'expired copy' => [MONTH_IN_SECONDS + 1, [], fn () => $view(6), null, 1],
 
         'media job' => [0, [7 => 'ready'], fn () => $job(7, 7), true, 1],
         'media job during an outage' => [0, [7 => 'timeout'], fn () => $job(7, 7), true, 1],
         'media job for a replaced video during an outage' => [0, [], fn () => $job(7, 1), false, 1],
+        'media job, deleted video' => [0, [7 => 404], fn () => $job(7, 7), false, 1],
     ];
-    $failed = false;
     foreach ($steps as $name => [$seconds, $answers, $do, $expected, $expectedCalls]) {
         $now += $seconds;
         $bunny = $answers + $bunny;
         $calls = 0;
         $actual = $do();
         if ($actual !== $expected || $calls !== $expectedCalls) {
-            $failed = true;
             fprintf(STDERR, "%s: expected %s after %d calls, got %s after %d\n", $name, json_encode($expected), $expectedCalls, json_encode($actual), $calls);
+            exit(1);
         }
-    }
-
-    if ($failed) {
-        exit(1);
     }
 
     echo 'OK: Bunny videos come from the cache for a day, keep playing during an outage and show as soon as they are encoded' . PHP_EOL;
