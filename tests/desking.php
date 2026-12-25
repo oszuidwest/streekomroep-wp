@@ -7,7 +7,6 @@
  */
 
 $core = __DIR__ . '/../vendor/roots/wordpress-no-content/wp-includes';
-define('ABSPATH', dirname($core) . '/');
 require $core . '/plugin.php';
 require $core . '/rest-api/class-wp-rest-request.php';
 // A warning must fail the test, whatever display_errors is set to.
@@ -15,11 +14,12 @@ set_error_handler(fn (int $errno, string $message) => throw new ErrorException($
 
 $front_page = '<!-- wp:streekomroep/top-stories /-->';
 $html = '<h2>Top stories</h2>';
+$paragraph = '<!-- wp:paragraph --><p>Text</p><!-- /wp:paragraph -->';
 // Stands in for do_blocks(), at the priority of core and added before the filter of the theme.
 add_filter('the_content', fn (string $content) => str_replace($front_page, $html, $content), 9);
 require __DIR__ . '/../lib/desking.php';
 
-// Core's controllers for pages, revisions and autosaves call the_content directly in the method with this name.
+// Core's controllers for posts and revisions call the_content in this method. The one for autosaves uses that of revisions.
 $controller = new class {
     public function prepare_item_for_response(string $content, WP_REST_Request $request): array
     {
@@ -42,7 +42,7 @@ $cases = [
     'plugin during a request of the editor' => [$html, $edit['plugin']],
     'front page in the view context' => [$html, $respond($front_page, 'view')['rendered']],
     'front page without a context' => [$html, $respond($front_page, null)['rendered']],
-    'article for the editor' => ['<p>Text</p>', $respond('<p>Text</p>', 'edit')['rendered']],
+    'other blocks for the editor' => [$paragraph, $respond($paragraph, 'edit')['rendered']],
     'the site' => [$html, apply_filters('the_content', $front_page)],
 ];
 foreach ($cases as $label => [$expected, $actual]) {
