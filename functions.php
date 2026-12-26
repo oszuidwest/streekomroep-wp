@@ -139,6 +139,7 @@ require_once 'lib/content_images.php';
 require_once 'lib/input_sanitizer.php';
 require_once 'lib/push_adapter.php';
 require_once 'lib/search.php';
+require_once 'lib/sitemap.php';
 require_once 'lib/fragment_media.php';
 require_once 'lib/fragment_editor.php';
 require_once 'lib/article_feed.php';
