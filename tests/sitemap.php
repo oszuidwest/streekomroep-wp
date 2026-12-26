@@ -43,6 +43,7 @@ function get_post_thumbnail_id(int $id): int
 
 function _prime_post_caches(array $ids, bool $terms = true, bool $meta = true): void
 {
+    assert_same(false, $terms, 'A sitemap has no use for terms.');
     $GLOBALS['loaded']['posts'][] = array_values($ids);
     if ($meta) {
         update_postmeta_cache($ids);
@@ -85,17 +86,15 @@ foreach (array_fill_keys(range(0, 900, 100), 1) + [1000 => 2, 250 => 3, 2600 => 
 assert_same($sort . ' LIMIT 1000 OFFSET 0', $wpdb->sorts[0], 'The sort must be the one of Yoast, with the filters of other plugins.');
 
 // What Yoast looks up: the posts, the meta of featured images, and the status and meta of images in the text.
-$wpdb->sorted_ids = [1, 2];
+$wpdb->sorted_ids = [1, 2, 3];
 $loaded = [];
-apply_filters('query', $yoast_step(0));
-assert_same(['posts' => [[1, 2], [20001, 20002]], 'meta' => [[1, 2], [10001, 10002], [20001, 20002]]], $loaded, 'Posts or images were left to a lookup of their own.');
+apply_filters('query', $yoast($sort . ' LIMIT 2 OFFSET 0'));
+assert_same(['posts' => [[1, 2], [20001, 20002]], 'meta' => [[1, 2], [10001, 10002, 20001, 20002]]], $loaded, 'Posts or images were left to a lookup of their own.');
 
-// A list of IDs can't be empty.
-$wpdb->sorted_ids = [];
-assert_same($yoast_step(0), apply_filters('query', $yoast_step(0)), 'Yoast must run its own query.');
+// Past the last post there are no IDs for the list.
+assert_same($yoast_step(3), apply_filters('query', $yoast_step(3)), 'Yoast must run its own query.');
 
 // A sort that is not the one Yoast has now would give other posts, so that query stays as it is.
-$wpdb->sorted_ids = [1, 2];
 foreach ([['modified ASC', 'modified ASC, wp_posts.ID ASC'], ['SELECT wp_posts.ID', 'SELECT wp_posts.ID, wp_posts.post_title'], ['SELECT l.ID', 'INSERT INTO copy SELECT l.ID']] as [$from, $to]) {
     $sql = str_replace($from, $to, $yoast_step(0));
     assert_same($sql, apply_filters('query', $sql), 'Another query was changed.');
