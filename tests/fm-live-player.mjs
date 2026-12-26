@@ -104,6 +104,10 @@ class FakeAudio extends FakeEventTarget {
         this.sources = sources;
     }
 
+    prepend(source) {
+        this.sources.unshift(source);
+    }
+
     canPlayType() {
         return 'maybe';
     }
@@ -220,6 +224,8 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
             this.stopLoadCalls = 0;
             this.recoverMediaErrorCalls = 0;
             this.destroyCalls = 0;
+            this.levels = [];
+            this.loadSourceCalls = 0;
             this.liveSyncPosition = 0;
             FakeHls.instances.push(this);
         }
@@ -243,6 +249,7 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
 
         loadSource(url) {
             this.url = url;
+            this.loadSourceCalls++;
         }
 
         attachMedia(media) {
@@ -252,6 +259,9 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
 
         startLoad() {
             this.startLoadCalls++;
+            if (this.media.unreachable) {
+                timers.set(nextTimer++, {at: clock, callback: () => this.emit('error', {fatal: true, type: 'networkError'})});
+            }
         }
 
         stopLoad() {
@@ -949,6 +959,37 @@ test('native HLS that stalls gives way to Icecast after 30 seconds', () => {
     assert.deepEqual(harness.audio.sources.map((source) => source.type), ['audio/aac', 'audio/mpeg']);
 });
 
+test('HLS gets another chance after an attempt on Icecast without sound', () => {
+    const harness = startPlaying();
+    harness.audio.dispatch('waiting');
+    harness.advance(60000);
+
+    assert.equal(harness.FakeHls.instances.length, 2);
+    assert.equal(harness.FakeHls.instances[1].startLoadCalls, 1);
+
+    const native = startPlaying({withHls: false});
+    native.audio.dispatch('waiting');
+
+    assert.deepEqual(timeLoads(native, 60), [30, 60]);
+    assert.deepEqual(native.audio.sources.map((source) => source.type), ['application/x-mpegURL', 'audio/aac', 'audio/mpeg']);
+});
+
+test('a stop before HLS has its playlist does not keep the next click from loading it', () => {
+    const harness = createHarness();
+    harness.button.click();
+    harness.button.click();
+    harness.button.click();
+    const [hls] = harness.FakeHls.instances;
+
+    assert.equal(hls.loadSourceCalls, 2);
+
+    hls.levels.push({});
+    harness.button.click();
+    harness.button.click();
+
+    assert.equal(hls.loadSourceCalls, 2);
+});
+
 test('HLS that plays again, or gets a play command while it plays, does not move to Icecast', () => {
     const harness = startPlaying();
     harness.audio.dispatch('waiting');
@@ -987,7 +1028,8 @@ test('a stalled stream restarts at once when the browser is online or the page v
         const plays = harness.audio.playCalls;
 
         assert.deepEqual(timeLoads(harness, 4, wakeUp), [0, 2]);
-        assert.equal(harness.audio.playCalls, plays + 2);
+        // Icecast, and after the delay HLS and Icecast.
+        assert.equal(harness.audio.playCalls, plays + 3);
     }
 });
 

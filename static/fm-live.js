@@ -16,7 +16,8 @@
 
     const radioPage = document.querySelector('[data-radio-live]');
     const streamElement = document.getElementById('zw-fm-stream');
-    let hlsSource = streamElement?.querySelector('source[type="application/x-mpegURL"]');
+    const configuredHlsSource = streamElement?.querySelector('source[type="application/x-mpegURL"]');
+    let hlsSource = configuredHlsSource;
     const icecastSources = streamElement
         ? Array.from(streamElement.querySelectorAll('source:not([type="application/x-mpegURL"])'), (source) => source.cloneNode())
         : [];
@@ -34,7 +35,6 @@
     let currentTrack = null;
     let isPlaying = false;
     let hls = null;
-    let hlsSetup = false;
     let hlsMetadataActive = false;
     let hlsMediaErrorRecovered = false;
     let hlsRecovering = false;
@@ -577,14 +577,17 @@
         }
     }
 
-    function setupHls() {
-        if (hlsSetup || !hlsSource) {
-            return;
+    // A failed attempt on Icecast gives HLS another chance: Icecast can be the one that stays down.
+    function restoreHls() {
+        if (hlsSource !== configuredHlsSource) {
+            hlsSource = configuredHlsSource;
+            streamElement.prepend(hlsSource);
         }
-        hlsSetup = true;
+    }
 
+    function setupHls() {
         const Hls = window.Hls;
-        if (Hls?.isSupported()) {
+        if (!hls && hlsSource && Hls?.isSupported()) {
             hls = new Hls({autoStartLoad: false});
             hls.on(Hls.Events.ERROR, function (_event, data) {
                 if (!data.fatal) {
@@ -610,14 +613,13 @@
                     useIcecastFallback();
                 }
             });
-            hls.loadSource(hlsSource.src);
             hls.attachMedia(streamElement);
-        } else if (!streamElement.canPlayType(hlsSource.type)) {
-            // No MSE and no native HLS: the browser walks on to the Icecast sources.
-            return;
         }
 
-        watchTimedMetadata();
+        // A stop also cancels the request for the playlist, and hls.js does not repeat it by itself.
+        if (hls && !hls.levels.length) {
+            hls.loadSource(hlsSource.src);
+        }
     }
 
     function setupPlayer() {
@@ -715,6 +717,7 @@
                 if (hlsSource && icecastSources.length) {
                     useIcecastFallback();
                 } else {
+                    restoreHls();
                     startStream();
                 }
             }, delay);
@@ -838,6 +841,10 @@
             } catch (error) {
                 // Some browsers expose Media Session without the `stop` action.
             }
+        }
+
+        if (hlsSource) {
+            watchTimedMetadata();
         }
 
         // Last: playback is the primary control, so it gets wired before the secondary one.
