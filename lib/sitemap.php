@@ -18,7 +18,7 @@ add_filter('wpseo_posts_where', function ($where) {
  * Sorts the posts of a sitemap once, and loads everything Yoast is going to look up for the next posts.
  *
  * @param string $sql Any query.
- * @return string The query. Yoast's query for the next posts gets their IDs instead of the sort.
+ * @return string The query, with IDs instead of the sort if it is Yoast's.
  */
 function zw_batch_sitemap_query($sql)
 {
@@ -26,37 +26,31 @@ function zw_batch_sitemap_query($sql)
     static $ids = [];
     static $next = '';
 
-    // Only Yoast's whole query matches: its columns, the sort in one pair of brackets, and its join.
-    if (
-        !preg_match('/^(\s*SELECT l\.ID,[^()]+FROM )\(((?:[^()]++|\((?2)\))*+)\)(\s*o JOIN \S+ l ON l\.ID = o\.ID\s*)$/', $sql, $query)
-        || !preg_match('/^(\s*SELECT (\S+)\.ID\s+FROM \2\s.+ORDER BY \2\.post_modified ASC) LIMIT (\d+) OFFSET (\d+)\s*$/s', $query[2], $sort)
-    ) {
+    // Only the subquery that sorts the posts is replaced, so the rest of Yoast's query may change.
+    if (!preg_match('/^\s*SELECT l\.ID,[^()]+\(\s*((SELECT (\S+)\.ID\s+FROM \3\s.+ORDER BY \3\.post_modified ASC) LIMIT (\d+) OFFSET (\d+))\s*\)\s*o JOIN /s', $sql, $query)) {
         return $sql;
     }
 
     // The sort runs as it is, with the filters of other plugins.
-    [, $sorted, $table, $count, $offset] = $sort;
+    [, $subquery, $sorted, $table, $count, $offset] = $query;
     if (!$ids || $next !== $sorted . $offset) {
         // Ten steps of 100 are a whole sitemap.
         $ids = $wpdb->get_col($sorted . ' LIMIT ' . 10 * $count . ' OFFSET ' . $offset); // phpcs:ignore WordPress.DB.PreparedSQL -- Yoast has prepared it.
     }
     $next = $sorted . ($offset + $count);
     $post_ids = array_map(intval(...), array_splice($ids, 0, $count));
-
-    _prime_post_caches($post_ids, false);
-    // Yoast reads only the meta of a featured image, but also the status of an image in the text.
-    update_postmeta_cache(array_filter(array_map(get_post_thumbnail_id(...), $post_ids)));
-    preg_match_all('/wp-image-(\d+)/', implode(' ', array_column(array_map(get_post(...), $post_ids), 'post_content')), $images);
-    _prime_post_caches(array_filter(wp_parse_id_list($images[1])), false);
-
-    // A join of another plugin can return a post twice, which a list of IDs can't.
-    if (!$post_ids || $post_ids !== array_unique($post_ids)) {
+    if (!$post_ids) {
         return $sql;
     }
 
+    _prime_post_caches($post_ids, false);
+    // Yoast reads only the meta of a featured image, but also the status of an image in the text.
+    update_postmeta_cache(array_map(get_post_thumbnail_id(...), $post_ids));
+    preg_match_all('/wp-image-(\d+)/', implode(' ', array_column(array_map(get_post(...), $post_ids), 'post_content')), $images);
+    _prime_post_caches(wp_parse_id_list($images[1]), false);
+
+    // MariaDB ignores the order of a subquery without a LIMIT.
     $list = implode(',', $post_ids);
 
-    $next_posts = 'SELECT ID FROM ' . $table . ' WHERE ID IN (' . $list . ') ORDER BY FIELD(ID,' . $list . ') LIMIT ' . $count;
-
-    return $query[1] . '(' . $next_posts . ')' . $query[3];
+    return str_replace($subquery, 'SELECT ID FROM ' . $table . ' WHERE ID IN (' . $list . ') ORDER BY FIELD(ID,' . $list . ') LIMIT ' . $count, $sql);
 }
