@@ -961,17 +961,37 @@ test('native HLS that stalls gives way to Icecast after 30 seconds', () => {
 
 test('HLS gets another chance after an attempt on Icecast without sound', () => {
     const harness = startPlaying();
+    const failMedia = (hls) => hls.emit(harness.FakeHls.Events.ERROR, {fatal: true, type: 'mediaError'});
+    failMedia(harness.FakeHls.instances[0]);
     harness.audio.dispatch('waiting');
     harness.advance(60000);
 
     assert.equal(harness.FakeHls.instances.length, 2);
     assert.equal(harness.FakeHls.instances[1].startLoadCalls, 1);
 
+    failMedia(harness.FakeHls.instances[1]);
+
+    assert.equal(harness.FakeHls.instances[1].recoverMediaErrorCalls, 1);
+
     const native = startPlaying({withHls: false});
     native.audio.dispatch('waiting');
 
     assert.deepEqual(timeLoads(native, 60), [30, 60]);
     assert.deepEqual(native.audio.sources.map((source) => source.type), ['application/x-mpegURL', 'audio/aac', 'audio/mpeg']);
+});
+
+test('a play command while a retry waits gets the full 30 seconds', () => {
+    const harness = startPlaying();
+    dropConnection(harness);
+    harness.audio.unreachable = false;
+    harness.mediaSession.actions.get('play')();
+    harness.advance(29000);
+
+    assert.equal(harness.FakeHls.instances.length, 1);
+
+    harness.advance(1000);
+
+    assert.equal(harness.FakeHls.instances.length, 2);
 });
 
 test('a stop before HLS has its playlist does not keep the next click from loading it', () => {

@@ -589,6 +589,7 @@
         const Hls = window.Hls;
         if (!hls && hlsSource && Hls?.isSupported()) {
             hls = new Hls({autoStartLoad: false});
+            hlsMediaErrorRecovered = false;
             hls.on(Hls.Events.ERROR, function (_event, data) {
                 if (!data.fatal) {
                     return;
@@ -744,6 +745,10 @@
             playbackRequested = true;
             if (retriesLeft !== null) {
                 retriesLeft = STREAM_RETRIES;
+            }
+            // A play command from the system can come while a retry waits, which would cut this start short.
+            if (retryTimer !== null) {
+                scheduleRetry();
             }
             startStream();
             setPlaying(true);
