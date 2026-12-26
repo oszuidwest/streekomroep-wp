@@ -108,19 +108,16 @@ class BunnyClient
         return ($collection ?? json_decode(wp_remote_retrieve_body($this->request($url, ['name' => $name]))))->guid ?? null;
     }
 
-    public function fetchCollection(string $collectionId): array
+    /** Returns the videos in the library by GUID. Throws when the total changes or the number of videos is wrong after a page. */
+    public function fetchLibrary(): array
     {
-        $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos';
-        $query = [
-            'itemsPerPage' => 100,
-            'collection' => $collectionId,
-        ];
+        // 1,000 is Bunny's maximum.
+        $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos?itemsPerPage=1000&page=';
 
-        $page = 1;
+        $page = 0;
         $data = [];
-        while (true) {
-            $query['page'] = $page;
-            $response = $this->request($url . '?' . build_query($query));
+        do {
+            $response = $this->request($url . ++$page, timeout: 10);
             if ($response instanceof WP_Error) {
                 throw new Exception($response->get_error_message());
             }
@@ -129,32 +126,29 @@ class BunnyClient
                 throw new Exception('Error while fetching bunny data: ' . $response['body']);
             }
 
-            try {
-                $body = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
-            } catch (\JsonException $exception) {
-                throw new Exception('Invalid JSON returned by the Bunny API', previous: $exception);
-            }
-
-            if (!is_object($body) || !isset($body->items, $body->totalItems) || !is_array($body->items)) {
+            $body = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
+            if (!is_array($body->items ?? null) || !isset($body->totalItems) || empty($body->itemsPerPage)) {
                 throw new Exception('Invalid data returned by the Bunny API');
             }
 
-            array_push($data, ...$body->items);
-            if (count($data) >= $body->totalItems) {
-                break;
+            // A video that is added or deleted meanwhile moves another one to a different page, so it could be missed.
+            $total ??= $body->totalItems;
+            $data += array_column($body->items, null, 'guid');
+            $expected = min($page * $body->itemsPerPage, $total);
+            if ($body->totalItems !== $total || count($data) !== $expected) {
+                throw new Exception(sprintf('Bunny list after page %d has %d of %d videos, expected %d of %d', $page, count($data), $body->totalItems, $expected, $total));
             }
-
-            $page++;
-        }
+            // After a full last page, look for more videos in case the total is too low.
+        } while ($page * $body->itemsPerPage <= $total);
 
         return $data;
     }
 
-    private function request(string $url, ?array $json = null): array|WP_Error
+    private function request(string $url, ?array $json = null, int $timeout = 30): array|WP_Error
     {
         return wp_remote_request($url, [
             'method' => $json === null ? 'GET' : 'POST',
-            'timeout' => 30,
+            'timeout' => $timeout,
             'headers' => [
                 'AccessKey' => $this->credentials->apiKey,
                 'accept' => 'application/json',
