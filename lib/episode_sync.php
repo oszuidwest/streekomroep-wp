@@ -24,8 +24,8 @@ function zw_project_cron()
                 $episodes[$video->collectionId][] = VideoCollection::prepareForStorage($video);
             }
         }
-    } catch (Exception $e) {
-        // Every show keeps its episodes, and the next run tries again.
+    } catch (Exception | TypeError $e) {
+        // Every show keeps its episodes, and the next run tries again. A page size like "abc" gives a TypeError.
         error_log($e);
         return;
     }

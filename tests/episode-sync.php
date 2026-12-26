@@ -11,7 +11,7 @@ require_once $core . '/plugin.php';
 require_once $core . '/class-wp-error.php';
 require_once $core . '/formatting.php';
 require __DIR__ . '/../vendor/autoload.php';
-// A warning must fail the test. The sync catches an Exception, but not an Error.
+// A warning must fail the test. The sync catches an Exception and a TypeError, but not another Error.
 set_error_handler(fn (int $errno, string $message) => throw new Error($message, $errno));
 ini_set('error_log', '/dev/null');
 
@@ -36,6 +36,11 @@ function wp_remote_request(string $url, array $args): mixed
 function get_field(string $name, string $post_id): int|string
 {
     return $name === 'bunny_cdn_library_id' ? 1 : 'x';
+}
+
+function wp_timezone(): DateTimeZone
+{
+    return new DateTimeZone('Europe/Amsterdam');
 }
 
 function get_posts(array $args): array
@@ -85,6 +90,13 @@ $total = fn (int $difference) => function ($answer) use ($difference) {
     return $answer;
 };
 $withItems = fn (?array $items) => fn ($answer) => (object) (['items' => $items] + (array) $answer);
+$withDatesAsList = function ($answer) {
+    foreach ($answer->items as $video) {
+        $video->metaTags = [['property' => 'description', 'value' => "---\nbroadcast_date: [2026, 12, 26]\n---\n"]];
+    }
+
+    return $answer;
+};
 $onLastPage = fn (callable $replace) => fn ($answer, $page) => $page === 3 ? $replace($answer) : $answer;
 // The library changes right after the first page.
 $changeTo = fn (string $list) => function ($answer) use ($list, $parse) {
@@ -103,9 +115,11 @@ $cases = [
     'moved video' => [['a3 a2 b1', 'b2'], $full, null, $current, [1, 2], 3],
     'emptied collection' => [$current, 'a3 a2 x1', null, ['a3 a2', ''], [2], 2],
     'title with a backslash' => [$current, 'a3 b2 a2 x1 b1\\', null, $current, [], 3, [2]],
+    'broadcast date that is a list' => [$old, $full, $withDatesAsList, $current, [1], 3],
     'timeout' => [$old, $full, fn () => new WP_Error('http_request_failed', 'timed out'), $old, [], 1],
     'error on the last page' => [$old, $full, $onLastPage(fn ($answer) => ['response' => ['code' => 500], 'body' => json_encode($answer)]), $old, [], 3],
     'answer without a list of videos' => [$old, $full, $withItems(null), $old, [], 1],
+    'page size that is not a number' => [$old, $full, fn ($answer) => (object) (['itemsPerPage' => 'abc'] + (array) $answer), $old, [], 1],
     'empty last page' => [$old, $full, $onLastPage($withItems([])), $old, [], 3],
     'same page every time' => [$old, $full, $withItems($parse('a3 b2')), $old, [], 2],
     'everything empty with a total of zero' => [$current, '', null, $current, [], 1],
