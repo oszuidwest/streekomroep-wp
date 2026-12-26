@@ -33,12 +33,12 @@ $loaded = [];
 
 function get_post(int $id): object
 {
-    return (object) ['post_content' => 'text <img class="wp-image-' . ($id + 20000) . ' size-large">'];
+    return (object) ['ID' => $id, 'post_content' => 'text <img class="wp-image-' . ($id + 20000) . ' size-large">'];
 }
 
-function get_post_thumbnail_id(int $id): int
+function get_post_thumbnail_id(object $post): int
 {
-    return $id + 10000;
+    return $post->ID + 10000;
 }
 
 function _prime_post_caches(array $ids, bool $terms = true, bool $meta = true): void

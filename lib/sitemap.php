@@ -44,11 +44,12 @@ function zw_batch_sitemap_query($sql)
     }
 
     _prime_post_caches($post_ids, false);
-    preg_match_all('/wp-image-(\d+)/', implode(' ', array_column(array_map(get_post(...), $post_ids), 'post_content')), $images);
+    $posts = array_map(get_post(...), $post_ids);
+    preg_match_all('/wp-image-(\d+)/', implode(' ', array_column($posts, 'post_content')), $images);
     $text_images = wp_parse_id_list($images[1]);
     // Yoast reads only the meta of a featured image, but also the status of an image in the text.
     _prime_post_caches($text_images, false, false);
-    update_postmeta_cache([...array_map(get_post_thumbnail_id(...), $post_ids), ...$text_images]);
+    update_postmeta_cache([...array_map(get_post_thumbnail_id(...), $posts), ...$text_images]);
 
     // MariaDB ignores the order of a subquery without a LIMIT.
     $list = implode(',', $post_ids);
