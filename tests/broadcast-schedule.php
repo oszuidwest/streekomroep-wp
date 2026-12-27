@@ -70,7 +70,12 @@ namespace {
     $daily = $rule(BroadcastDay::WEEKDAY_NAMES, '07:00', '09:00');
     $shows = [$show('Laat', $daily, $daily, $rule(BroadcastDay::WEEKDAY_NAMES, '22:00', '00:00'))];
 
-    $day = new BroadcastSchedule()->getToday();
+    $schedule = new BroadcastSchedule();
+    if (count($schedule->days) !== 7) {
+        $failures[] = 'the schedule has ' . count($schedule->days) . ' days';
+    }
+
+    $day = $schedule->getToday();
     $slots = array_map(
         fn ($broadcast) => $broadcast->getName() . ' ' . $broadcast->start->format('H:i') . '-' . $broadcast->end->format('H:i j'),
         $day->radio

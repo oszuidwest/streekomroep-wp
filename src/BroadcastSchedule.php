@@ -136,22 +136,7 @@ class BroadcastSchedule
             }
         }
 
-        // Normalize the schedule to today plus the next six calendar days.
         ksort($this->days);
-
-        $today = new DateTime('now', wp_timezone());
-        $today->setTime(0, 0);
-
-        while (true) {
-            $day = current($this->days);
-            if ($day->date == $today) {
-                break;
-            }
-
-            array_shift($this->days);
-        }
-
-        $this->days = array_slice($this->days, 0, 7);
     }
 
     /** Returns the published radio shows. WordPress answers the same query from its cache the second time. */
