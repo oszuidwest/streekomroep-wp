@@ -132,7 +132,7 @@ if ($timber_post->post_type == 'fm') {
     $show = $timber_post;
     $published = $show->post_status === 'publish';
     $rules = $show->schedule();
-    $recordingDays = $published ? $show->recordings() : [];
+    $recordingDays = $published ? iterator_to_array($show->recordings()) : [];
 
     // Prefer whole weeks in the listener-facing retention copy.
     $retentionLabel = null;

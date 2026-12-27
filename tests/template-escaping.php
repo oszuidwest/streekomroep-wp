@@ -244,7 +244,7 @@ $gemist = fn (array $videos, array $broadcasts): string => $twig->render('blocks
     'options' => ['radio_gemist_baseurl' => 'https://example.test/<date>' . $attribute_payload, 'radio_gemist_file' => 'Y-m-d_H'],
     'block' => ['heading' => $script_payload, 'videos' => $videos, 'shows' => $broadcasts, 'broadcasts' => $broadcasts, 'radio_shows' => $broadcasts],
 ]);
-$gemist_tv = [['show' => ['title' => 'Journaal', 'link' => 'https://example.test/tv'], 'video' => ['id' => 'a', 'name' => 'Aflevering']]];
+$gemist_tv = [['show' => ['title' => 'Journaal', 'link' => 'https://example.test/tv'], 'video' => ['id' => 'a', 'name' => $text_payload]]];
 $gemist_fm = [
     [
         'show' => ['title' => 'R&amp;B ' . $text_payload, 'link' => 'https://example.test/show' . $attribute_payload],

@@ -31,21 +31,20 @@ class Post extends \Timber\Post
     }
 
     /**
-     * Returns the hours the audio logger should have of this show, newest day first and hours in order.
+     * Yields the hours the audio logger should have of this show per day, newest day first and hours in order.
      *
-     * @return list<array{date: Carbon, times: list<Carbon>}>
+     * @return \Generator<int, array{date: Carbon, times: list<Carbon>}>
      */
-    public function recordings(): array
+    public function recordings(): \Generator
     {
         if (!get_field('radio_gemist_actief', 'option')) {
-            return [];
+            return;
         }
 
         $retention = (int) get_field('radio_gemist_retentie', 'option');
         $last = Carbon::now('Europe/Amsterdam')->startOfHour()->subHour();
         $end = $last->copy()->subDays($retention);
 
-        $days = [];
         foreach (range(0, $retention) as $age) {
             $date = $last->copy()->startOfDay()->subDays($age);
             $times = [];
@@ -66,11 +65,9 @@ class Post extends \Timber\Post
 
             if ($times) {
                 ksort($times);
-                $days[] = ['date' => $date, 'times' => array_values($times)];
+                yield ['date' => $date, 'times' => array_values($times)];
             }
         }
-
-        return $days;
     }
 
     public function topic()

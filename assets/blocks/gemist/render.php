@@ -2,10 +2,10 @@
 
 $broadcasts = [];
 foreach (Streekomroep\BroadcastSchedule::radioShows() as $show) {
-    $days = $show->recordings();
+    $day = $show->recordings()->current();
     // The show page hides the recordings behind the password.
-    if ($days && $show->post_password === '') {
-        $broadcasts[] = ['show' => $show] + $days[0];
+    if ($day && $show->post_password === '') {
+        $broadcasts[] = ['show' => $show] + $day;
     }
 }
 usort($broadcasts, fn ($lhs, $rhs) => end($rhs['times']) <=> end($lhs['times']));

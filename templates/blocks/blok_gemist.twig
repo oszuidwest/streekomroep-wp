@@ -61,11 +61,11 @@
                                     </div>
                                 {% endif %}
                                 <div class="self-center sm:mt-2 md:m-0">
-                                    <h3 class="font-bold leading-snug">
-                                        {# The link covers the whole card, except the recordings. #}
-                                        <a class="after:absolute after:inset-0" href="{{ function('esc_url', card.show.link ~ (card.video ? '?v=' ~ card.video.id)) }}">{{ card.show.title|plain|e }}</a>
-                                    </h3>
-                                    <p class="mt-0.5 text-sm text-gray-300">{{ card.video ? card.video.name : card.date.locale('nl').isoFormat('dddd D MMMM') }}</p>
+                                    {# The link covers the whole card, except the recordings. #}
+                                    <a class="block after:absolute after:inset-0" href="{{ function('esc_url', card.show.link ~ (card.video ? '?v=' ~ card.video.id)) }}">
+                                        <h3 class="font-bold leading-snug">{{ card.show.title|plain|e }}</h3>
+                                        <p class="mt-0.5 text-sm text-gray-300">{{ (card.video ? card.video.name : card.date.locale('nl').isoFormat('dddd D MMMM'))|e }}</p>
+                                    </a>
                                     {% if card.times %}
                                         <div class="relative mt-2 inline-flex flex-wrap gap-2">
                                             {% for time in card.times %}

@@ -109,7 +109,7 @@ namespace {
         Carbon::setTestNow(Carbon::parse($now, 'Europe/Amsterdam'));
         $settings = ['radio_gemist_actief' => $active, 'radio_gemist_retentie' => 7];
 
-        $days = array_map(fn ($day) => array_map(fn ($time) => $time->format('d H:i'), $day['times']), $show('', ...$rules)->recordings());
+        $days = array_map(fn ($day) => array_map(fn ($time) => $time->format('d H:i'), $day['times']), iterator_to_array($show('', ...$rules)->recordings()));
         if ($days !== $expected) {
             $failures[] = sprintf('%s: expected %s, got %s', $name, json_encode($expected), json_encode($days));
         }
@@ -122,7 +122,7 @@ namespace {
     Carbon::setTestNow(Carbon::parse('2026-11-24 00:30', 'Europe/Amsterdam'));
     $settings = ['radio_gemist_actief' => true, 'radio_gemist_retentie' => 2];
     $shows = [
-        $show('Ochtend', $rule(['maandag'], '07:00', '09:00')),
+        ...array_map(fn ($hour) => $show('Nacht ' . $hour, $rule(['maandag'], $hour . ':00', $hour + 1 . ':00')), range(1, 5)),
         $secret,
         $show('Straks', $rule(['dinsdag'], '07:00', '09:00')),
         $show('Laat', $rule(['maandag'], '06:00', '07:00'), ...$late),
@@ -131,7 +131,7 @@ namespace {
     $attributes = ['heading' => '', 'count' => 2, 'dedupe' => true];
     require __DIR__ . '/../assets/blocks/gemist/render.php';
     $titles = array_map(fn ($key) => array_map(fn ($broadcast) => $broadcast['show']->post_title, $block[$key]), ['broadcasts', 'radio_shows']);
-    if ($titles !== [['Laat', 'Middag'], ['Ochtend']]) {
+    if ($titles !== [['Laat', 'Middag'], ['Nacht 5', 'Nacht 4', 'Nacht 3', 'Nacht 2']]) {
         $failures[] = 'latest shows: got ' . json_encode($titles);
     }
 

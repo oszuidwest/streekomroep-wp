@@ -94,7 +94,7 @@ function summary( attributes, dossierOptions ) {
 	}
 	if ( count !== undefined ) {
 		parts.push(
-			`${ count } ${ dedupe === undefined ? 'artikelen' : "video's" }`
+			`${ count } ${ dedupe === undefined ? 'artikelen' : 'uitzendingen' }`
 		);
 	}
 	if ( offset ) {
@@ -182,7 +182,7 @@ function Edit( { name, attributes, setAttributes } ) {
 						) }
 						{ dedupe !== undefined && (
 							<ToggleControl
-								label="Eén uitzending per programma"
+								label="Bij TV één uitzending per programma"
 								checked={ dedupe }
 								onChange={ set( 'dedupe' ) }
 							/>
