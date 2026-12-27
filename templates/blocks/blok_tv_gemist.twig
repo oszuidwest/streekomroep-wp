@@ -1,4 +1,24 @@
 {% import 'partial/responsive-image.twig' as responsive %}
+
+{% macro more(station, items, post_type, color) %}
+    <p class="mt-6 text-xs tracking-wider uppercase font-bold font-round text-gray-400">Meer van ZuidWest {{ station }}</p>
+    <ul class="flex flex-wrap gap-2 mt-2 items-center">
+        {% for item in items %}
+            <li>
+                <a href="{{ function('esc_url', item.show.link) }}"
+                   class="block py-1 px-2 rounded-sm text-sm border border-gray-600 text-gray-300">{{ item.show.title|plain|e }}</a>
+            </li>
+        {% endfor %}
+        <li>
+            <a href="{{ function('get_post_type_archive_link', post_type) }}"
+               class="inline-flex items-center gap-1 py-1 pl-2 pr-1.5 rounded-sm text-sm {{ color }} text-white">
+                <span>Alle programma's</span>
+                <span class="shrink-0 size-4 [&>svg]:size-full" aria-hidden="true">{{ icon('icon-chevron_right') }}</span>
+            </a>
+        </li>
+    </ul>
+{% endmacro %}
+
 {% set has_tv = block.videos is not empty %}
 {% set has_fm = block.broadcasts is not empty %}
 {% set has_switch = has_tv and has_fm %}
@@ -55,22 +75,7 @@
                         {% endfor %}
                     </div>
 
-                    <p class="mt-6 text-xs tracking-wider uppercase font-bold font-round text-gray-400">Meer van ZuidWest TV</p>
-                    <ul class="flex flex-wrap gap-2 mt-2 items-center">
-                        {% for item in block.shows %}
-                            <li>
-                                <a href="{{ item.show.link }}"
-                                   class="block py-1 px-2 rounded-sm text-sm border border-gray-600 text-gray-300">{{ item.show.title }}</a>
-                            </li>
-                        {% endfor %}
-                        <li>
-                            <a href="{{ function('get_post_type_archive_link', 'tv') }}"
-                               class="inline-flex items-center gap-1 py-1 pl-2 pr-1.5 rounded-sm text-sm bg-blauw text-white">
-                                <span>Alle programma's</span>
-                                <span class="shrink-0 size-4 [&>svg]:size-full" aria-hidden="true">{{ icon('icon-chevron_right') }}</span>
-                            </a>
-                        </li>
-                    </ul>
+                    {{ _self.more('TV', block.shows, 'tv', 'bg-blauw') }}
                 </div>
             {% endif %}
 
@@ -108,12 +113,7 @@
                         {% endfor %}
                     </ul>
 
-                    <p class="mt-6 text-xs tracking-wider uppercase font-bold font-round text-gray-400">Meer van ZuidWest FM</p>
-                    <a href="{{ function('get_post_type_archive_link', 'fm') }}"
-                       class="mt-2 inline-flex items-center gap-1 py-1 pl-2 pr-1.5 rounded-sm text-sm bg-roze text-white">
-                        <span>Alle programma's</span>
-                        <span class="shrink-0 size-4 [&>svg]:size-full" aria-hidden="true">{{ icon('icon-chevron_right') }}</span>
-                    </a>
+                    {{ _self.more('FM', block.radio_shows, 'fm', 'bg-roze') }}
                 </div>
             {% endif %}
         </div>
