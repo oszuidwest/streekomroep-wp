@@ -242,9 +242,9 @@ $check(
 
 $gemist = fn (array $videos, array $broadcasts): string => $twig->render('blocks/blok_gemist.twig', [
     'options' => ['radio_gemist_baseurl' => 'https://example.test/<date>' . $attribute_payload, 'radio_gemist_file' => 'Y-m-d_H'],
-    'block' => ['heading' => $script_payload, 'videos' => $videos, 'shows' => $broadcasts, 'broadcasts' => $broadcasts, 'radio_shows' => $broadcasts],
+    'block' => ['heading' => $script_payload, 'videos' => $videos, 'shows' => $videos, 'broadcasts' => $broadcasts, 'radio_shows' => $broadcasts],
 ]);
-$gemist_tv = [['show' => ['title' => 'Journaal', 'link' => 'https://example.test/tv'], 'video' => ['id' => 'a', 'name' => $text_payload]]];
+$gemist_tv = [['show' => ['title' => 'Journaal', 'link' => 'https://example.test/journaal'], 'video' => ['id' => 'a', 'name' => $text_payload]]];
 $gemist_fm = [
     [
         'show' => ['title' => 'R&amp;B ' . $text_payload, 'link' => 'https://example.test/show' . $attribute_payload],
@@ -258,9 +258,9 @@ $check(
     ['<img src=x', '<script>', '" onerror="'],
     ['R&amp;B &lt;img src=x', '&lt;script&gt;', 'https://example.test/2026-11-24_22', 'https://example.test/2026-11-24_23', 'dinsdag 24 november', 'value="tv" checked', 'value="fm"']
 );
-$check('blok_gemist.twig (closed side)', strstr($gemist($gemist_tv, $gemist_fm), 'class="hidden '), ['ZuidWest TV'], ['ZuidWest FM']);
+$check('blok_gemist.twig (closed side)', strstr($gemist($gemist_tv, $gemist_fm), 'class="hidden '), ['ZuidWest TV', 'Journaal'], ['ZuidWest FM']);
 // The switch needs two sides. Without it, the only side with content is open.
-$check('blok_gemist.twig (only TV)', $gemist($gemist_tv, []), ['type="radio"', 'class="hidden ', 'ZuidWest FM'], ['ZuidWest TV']);
+$check('blok_gemist.twig (only TV)', $gemist($gemist_tv, []), ['type="radio"', 'class="hidden ', 'ZuidWest FM'], ['ZuidWest TV', 'https://example.test/journaal?v=a"', 'https://example.test/journaal"']);
 $check('blok_gemist.twig (only FM)', $gemist([], $gemist_fm), ['type="radio"', 'class="hidden ', 'ZuidWest TV'], ['ZuidWest FM']);
 $check('blok_gemist.twig (nothing)', $gemist([], []), ['<div'], []);
 

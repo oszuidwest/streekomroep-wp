@@ -101,7 +101,7 @@ function summary( attributes, dossierOptions ) {
 		parts.push( `vanaf het ${ offset + 1 }e` );
 	}
 	if ( dedupe !== undefined ) {
-		parts.push( dedupe ? 'één per programma' : 'alle uitzendingen' );
+		parts.push( dedupe ? 'bij TV één per programma' : 'bij TV alle uitzendingen' );
 	}
 
 	return parts.join( ', ' );

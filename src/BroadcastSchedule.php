@@ -104,14 +104,6 @@ class BroadcastSchedule
             }
         }
 
-        $showRules = [];
-        foreach (self::radioShows() as $show) {
-            $rules = $show->schedule();
-            if ($rules) {
-                $showRules[] = [$show, $rules];
-            }
-        }
-
         $date = clone $scheduleStart;
         while ($date <= $scheduleEnd) {
             // Ensure all seven days exist, including days without configured broadcasts.
@@ -119,10 +111,11 @@ class BroadcastSchedule
             $date->add(new \DateInterval('P1D'));
         }
 
+        $shows = [...self::radioShows()];
         foreach ($this->days as $day) {
             $dayname = $day->getName();
-            foreach ($showRules as [$show, $rules]) {
-                foreach ($rules as $rule) {
+            foreach ($shows as $show) {
+                foreach ($show->schedule() as $rule) {
                     if (!in_array($dayname, $rule['fm_show_dagen'])) {
                         continue;
                     }
