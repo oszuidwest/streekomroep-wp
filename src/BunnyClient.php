@@ -108,14 +108,15 @@ class BunnyClient
         return ($collection ?? json_decode(wp_remote_retrieve_body($this->request($url, ['name' => $name]))))->guid ?? null;
     }
 
-    /** Returns the videos in the library by GUID. Throws when the total changes or the number of videos is wrong after a page. */
-    public function fetchLibrary(): array
+    /** Returns the episodes per collection, and whether the list can be trusted: it matches Bunny's total and is not empty. */
+    public function fetchEpisodes(): array
     {
-        // 1,000 is Bunny's maximum.
         $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos?itemsPerPage=1000&page=';
-
         $page = 0;
-        $data = [];
+        $episodes = [];
+        $seen = [];
+        $totals = [];
+        // A wrong total can truncate the list or keep it going forever. Stop at the first short page.
         do {
             $response = $this->request($url . ++$page, timeout: 10);
             if ($response instanceof WP_Error) {
@@ -127,21 +128,25 @@ class BunnyClient
             }
 
             $body = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
-            if (!is_array($body->items ?? null) || !isset($body->totalItems) || empty($body->itemsPerPage)) {
+            $pageSize = filter_var($body->itemsPerPage ?? null, FILTER_VALIDATE_INT);
+            if (!is_array($body->items ?? null) || $pageSize < 1 || count($body->items) > $pageSize) {
                 throw new Exception('Invalid data returned by the Bunny API');
             }
 
-            // A video that is added or deleted meanwhile moves another one to a different page, so it could be missed.
-            $total ??= $body->totalItems;
-            $data += array_column($body->items, null, 'guid');
-            $expected = min($page * $body->itemsPerPage, $total);
-            if ($body->totalItems !== $total || count($data) !== $expected) {
-                throw new Exception(sprintf('Bunny list after page %d has %d of %d videos, expected %d of %d', $page, count($data), $body->totalItems, $expected, $total));
+            $totals[] = filter_var($body->totalItems ?? null, FILTER_VALIDATE_INT);
+            foreach ($body->items as $video) {
+                if (!is_string($video->guid ?? null) || isset($seen[$video->guid])) {
+                    throw new Exception('Missing or repeated Bunny video ID');
+                }
+                $seen[$video->guid] = true;
+                if (!empty($video->collectionId)) {
+                    $episodes[$video->collectionId][] = VideoCollection::prepareForStorage($video);
+                }
             }
-            // After a full last page, look for more videos in case the total is too low.
-        } while ($page * $body->itemsPerPage <= $total);
+        } while (count($body->items) === $pageSize);
 
-        return $data;
+        $complete = $episodes && array_all($totals, fn ($total) => $total === count($seen));
+        return [$episodes, $complete];
     }
 
     private function request(string $url, ?array $json = null, int $timeout = 30): array|WP_Error

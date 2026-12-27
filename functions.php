@@ -139,10 +139,11 @@ require_once 'lib/content_images.php';
 require_once 'lib/input_sanitizer.php';
 require_once 'lib/push_adapter.php';
 require_once 'lib/search.php';
+require_once 'lib/sitemap.php';
 require_once 'lib/fragment_media.php';
-require_once 'lib/episode_sync.php';
 require_once 'lib/fragment_editor.php';
 require_once 'lib/article_feed.php';
+require_once 'lib/feed_last_modified.php';
 require_once 'lib/tinymce.php';
 require_once 'lib/dashboard.php';
 require_once 'lib/desking.php';
@@ -651,6 +652,53 @@ foreach (['added_option', 'updated_option', 'deleted_option'] as $zw_option_hook
     });
 }
 
+add_action('zw_10mins', 'zw_project_cron');
+function zw_project_cron()
+{
+    $credentials = \Streekomroep\BunnyClient::getCredentials('tv');
+    if (!$credentials) {
+        return;
+    }
+
+    $client = new \Streekomroep\BunnyClient($credentials);
+
+    try {
+        [$episodes, $complete] = $client->fetchEpisodes();
+    } catch (Exception | TypeError $e) {
+        error_log($e);
+        return;
+    }
+
+    if (!$complete) {
+        error_log('Incomplete Bunny listing. Skipping shows that would lose episodes.');
+    }
+
+    foreach (get_posts(['post_type' => 'tv', 'numberposts' => -1, 'update_post_term_cache' => false]) as $show) {
+        $meta = get_post_meta($show->ID);
+        // Pasted collection IDs can end in &orderBy=date#noscroll.
+        $collectionId = preg_replace('/[^0-9a-f-].*/', '', strtolower(trim($meta['tv_show_gemist_locatie'][0] ?? '')));
+        $videos = $episodes[$collectionId] ?? [];
+        // Without a key, WordPress returns the serialized row. update_post_meta compares objects by identity.
+        if (serialize($videos) === ($meta[ZW_TV_META_VIDEOS][0] ?? null)) {
+            continue;
+        }
+
+        if (!$complete && $collectionId !== '') {
+            $old = (array) get_post_meta($show->ID, ZW_TV_META_VIDEOS, true);
+            if (array_diff(array_column($old, 'guid'), array_column($videos, 'guid'))) {
+                continue;
+            }
+        }
+
+        // Only a change resets the catch-up data and purges the show page, front page and TV archive. ZW Cacheman is optional.
+        if (update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false) {
+            \Streekomroep\TvGemistCache::invalidate();
+            do_action('zw_cacheman_purge_post', $show->ID);
+        }
+    }
+}
+
+
 if (defined('WP_DEBUG') && WP_DEBUG) {
     add_filter('yoast_seo_development_mode', '__return_true');
 }
@@ -869,6 +917,14 @@ function zw_enqueue_theme_assets()
 }
 
 add_action('wp_enqueue_scripts', 'zw_enqueue_theme_assets');
+
+/** Prints the dark mode script inline and before the stylesheet, so it never waits for a download. */
+function zw_print_dark_mode_script()
+{
+    wp_print_inline_script_tag(file_get_contents(get_theme_file_path('static/dark-mode.js')));
+}
+
+add_action('wp_head', 'zw_print_dark_mode_script', 1);
 
 /**
  * Tables are styled as prose (assets/style.css). Core's table CSS adds cell borders,
