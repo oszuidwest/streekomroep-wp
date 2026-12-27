@@ -104,25 +104,13 @@ class BroadcastSchedule
             }
         }
 
-        $date = clone $scheduleStart;
-        while ($date <= $scheduleEnd) {
+        $shows = [...self::radioShows()];
+        for ($date = new Carbon($scheduleStart); $date <= $scheduleEnd; $date->addDay()) {
             // Ensure all seven days exist, including days without configured broadcasts.
             $day = $this->getBroadcastDay($date);
-            $date->add(new \DateInterval('P1D'));
-        }
-
-        $shows = [...self::radioShows()];
-        foreach ($this->days as $day) {
-            $dayname = $day->getName();
             foreach ($shows as $show) {
-                foreach ($show->schedule() as $rule) {
-                    if (!in_array($dayname, $rule['fm_show_dagen'])) {
-                        continue;
-                    }
-
-                    $start = new Carbon($day->date)->setTimeFromTimeString($rule['fm_show_starttijd']);
-                    $end = RadioBroadcast::ruleEnd(new Carbon($day->date), $rule['fm_show_eindtijd']);
-                    $day->addRadio(new RadioBroadcast($show, $start, $end));
+                foreach ($show->broadcastsOn($date) as $broadcast) {
+                    $day->addRadio($broadcast);
                 }
             }
         }

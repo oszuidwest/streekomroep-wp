@@ -242,7 +242,13 @@ $check(
 
 $gemist = fn (array $videos, array $broadcasts): string => $twig->render('blocks/blok_gemist.twig', [
     'options' => ['radio_gemist_baseurl' => 'https://example.test/<date>' . $attribute_payload, 'radio_gemist_file' => 'Y-m-d_H'],
-    'block' => ['heading' => $script_payload, 'videos' => $videos, 'shows' => $videos, 'broadcasts' => $broadcasts, 'radio_shows' => $broadcasts],
+    'block' => [
+        'heading' => $script_payload,
+        'videos' => $videos,
+        'shows' => [['show' => ['title' => 'Sport' . $text_payload, 'link' => 'https://example.test/sport' . $attribute_payload]]],
+        'broadcasts' => $broadcasts,
+        'radio_shows' => [['show' => ['title' => 'Jazz' . $text_payload, 'link' => 'https://example.test/jazz' . $attribute_payload]]],
+    ],
 ]);
 $gemist_tv = [['show' => ['title' => 'Journaal', 'link' => 'https://example.test/journaal'], 'video' => ['id' => 'a', 'name' => $text_payload]]];
 $gemist_fm = [
@@ -258,10 +264,10 @@ $check(
     ['<img src=x', '<script>', '" onerror="'],
     ['R&amp;B &lt;img src=x', '&lt;script&gt;', 'https://example.test/2026-11-24_22', 'https://example.test/2026-11-24_23', 'dinsdag 24 november', 'value="tv" checked', 'value="fm"']
 );
-$check('blok_gemist.twig (closed side)', strstr($gemist($gemist_tv, $gemist_fm), 'class="hidden '), ['ZuidWest TV', 'Journaal'], ['ZuidWest FM']);
+$check('blok_gemist.twig (closed side)', strstr($gemist($gemist_tv, $gemist_fm), 'class="hidden '), ['ZuidWest TV', 'Journaal', 'Sport'], ['ZuidWest FM', 'Jazz']);
 // The switch needs two sides. Without it, the only side with content is open.
-$check('blok_gemist.twig (only TV)', $gemist($gemist_tv, []), ['type="radio"', 'class="hidden ', 'ZuidWest FM'], ['ZuidWest TV', 'https://example.test/journaal?v=a"', 'https://example.test/journaal"']);
-$check('blok_gemist.twig (only FM)', $gemist([], $gemist_fm), ['type="radio"', 'class="hidden ', 'ZuidWest TV'], ['ZuidWest FM']);
+$check('blok_gemist.twig (only TV)', $gemist($gemist_tv, []), ['type="radio"', 'class="hidden ', 'ZuidWest FM', 'Jazz'], ['ZuidWest TV', 'Sport', 'https://example.test/journaal?v=a"']);
+$check('blok_gemist.twig (only FM)', $gemist([], $gemist_fm), ['type="radio"', 'class="hidden ', 'ZuidWest TV', 'Sport'], ['ZuidWest FM', 'Jazz']);
 $check('blok_gemist.twig (nothing)', $gemist([], []), ['<div'], []);
 
 // Cover every broadcast sink and detect double encoding.

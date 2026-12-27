@@ -30,6 +30,18 @@ class Post extends \Timber\Post
         return $this->_schedule ??= \zw_fm_schedule_rows($this->meta('fm_show_programmatie'));
     }
 
+    /** @return \Generator<int, RadioBroadcast> */
+    public function broadcastsOn(Carbon $date): \Generator
+    {
+        $dayname = BroadcastDay::WEEKDAY_NAMES[$date->dayOfWeekIso];
+        foreach ($this->schedule() as $rule) {
+            if (in_array($dayname, $rule['fm_show_dagen'], true)) {
+                $start = $date->copy()->setTimeFromTimeString($rule['fm_show_starttijd']);
+                yield new RadioBroadcast($this, $start, RadioBroadcast::ruleEnd($date, $rule['fm_show_eindtijd']));
+            }
+        }
+    }
+
     /**
      * Yields the hours the audio logger should have of this show per day, newest day first and hours in order.
      *
@@ -37,7 +49,7 @@ class Post extends \Timber\Post
      */
     public function recordings(): \Generator
     {
-        if (!get_field('radio_gemist_actief', 'option')) {
+        if (!$this->schedule() || !get_field('radio_gemist_actief', 'option')) {
             return;
         }
 
@@ -48,15 +60,9 @@ class Post extends \Timber\Post
         foreach (range(0, $retention) as $age) {
             $date = $last->copy()->startOfDay()->subDays($age);
             $times = [];
-            foreach ($this->schedule() as $rule) {
-                if (!in_array(BroadcastDay::WEEKDAY_NAMES[$date->dayOfWeekIso], $rule['fm_show_dagen'], true)) {
-                    continue;
-                }
-
-                $hour = $date->copy()->setTimeFromTimeString($rule['fm_show_starttijd'])->ceilHour();
-                $ruleEnd = RadioBroadcast::ruleEnd($date, $rule['fm_show_eindtijd']);
+            foreach ($this->broadcastsOn($date) as $broadcast) {
                 // Add an absolute hour, so the hour that repeats in autumn counts twice.
-                for (; $hour < $ruleEnd; $hour = $hour->copy()->addUTCHour()) {
+                for ($hour = $broadcast->start->ceilHour(); $hour < $broadcast->end; $hour = $hour->copy()->addUTCHour()) {
                     if ($hour > $end && $hour <= $last) {
                         $times[$hour->timestamp] = $hour;
                     }

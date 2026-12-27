@@ -59,13 +59,9 @@ namespace {
     $show = fn (string $title, array ...$rules) => new class ($title, $rules) extends Post {
         public $post_password = '';
 
-        public function __construct(public $post_title, private array $rules)
+        public function __construct(public $post_title, array $rules)
         {
-        }
-
-        public function schedule(): array
-        {
-            return $this->rules;
+            $this->_schedule = $rules;
         }
     };
     $failures = [];
