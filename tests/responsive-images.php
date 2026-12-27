@@ -26,12 +26,8 @@ $twig->addFilter(new \Twig\TwigFilter('imgproxy', function ($src, $width, $heigh
     return zw_imgproxy($src, $width, $height);
 }));
 $twig->addFunction(new \Twig\TwigFunction('function', fn ($name, ...$args) => $name(...$args)));
-$twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset', function () use (&$calls) {
-    $calls[] = 'srcset';
-    return 'https://example.test/image.jpg 1x';
-}));
 $twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset_widths', function (...$args) use (&$calls) {
-    $calls[] = 'source-srcset';
+    $calls[] = 'srcset';
     return \Streekomroep\ResponsiveImage::srcsetForWidths(...$args);
 }));
 
@@ -52,11 +48,13 @@ if (trim($missing) !== '' || $calls !== []) {
     exit(1);
 }
 
-$present = $template->render(['src' => 'https://example.test/image.jpg']);
+$present = html_entity_decode($template->render(['src' => 'https://example.test/image.jpg']));
 if (
     !str_contains($present, '<source ')
     || !str_contains($present, '<img ')
-    || $calls !== ['source-srcset', 'srcset', 'imgproxy']
+    // Without widths: half (192 at least), one and two times the slot.
+    || !str_contains($present, 'image.jpg?w=192&h=108 192w, https://example.test/image.jpg?w=320&h=180 320w, https://example.test/image.jpg?w=640&h=360 640w"')
+    || $calls !== ['srcset', 'srcset', 'imgproxy']
 ) {
     fwrite(STDERR, 'Valid image sources must keep rendering responsive markup.' . PHP_EOL);
     exit(1);
