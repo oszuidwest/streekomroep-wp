@@ -50,9 +50,9 @@ function zw_desking_block_settings(): array
             'title' => 'Top stories',
             'description' => 'De drie artikelen met de ranking Top story.',
         ],
-        'streekomroep/tv-gemist' => [
-            'title' => 'TV gemist',
-            'description' => 'De nieuwste uitzendingen van Zuidwest TV.',
+        'streekomroep/gemist' => [
+            'title' => 'Uitzending gemist',
+            'description' => 'De nieuwste uitzendingen van Zuidwest TV, met een schakelaar naar Zuidwest FM als daar opnamen van zijn.',
             'attributes' => [
                 'heading' => $heading,
                 'count' => $count + ['default' => 4],
@@ -92,6 +92,12 @@ function zw_prime_front_page_caches(array $block): void
 
     foreach ($block['posts'] ?? [] as $post) {
         $attachments[] = get_post_thumbnail_id($post->ID);
+    }
+
+    foreach ($block['broadcasts'] ?? [] as ['show' => $show]) {
+        for ($row = 0; $row < (int) $show->raw_meta('fm_show_makers'); $row++) {
+            $attachments[] = $show->raw_meta('fm_show_makers_' . $row . '_fm_show_maker_foto');
+        }
     }
 
     // Use raw term meta to avoid eager ACF image hydration.

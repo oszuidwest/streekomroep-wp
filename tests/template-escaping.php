@@ -29,6 +29,11 @@ function zw_imgproxy(string $src, $width, $height): string
     return sprintf('https://imgproxy.test/%dx%d/%s', $width, $height, $src);
 }
 
+function wp_unique_id(string $prefix): string
+{
+    return $prefix . '1';
+}
+
 // VideoRenderer picks its markup by request context; tests flip $is_feed.
 $is_feed = false;
 function is_feed(): bool
@@ -59,7 +64,10 @@ $loader = new \Twig\Loader\ChainLoader([
 $twig = new \Twig\Environment($loader, ['autoescape' => false, 'strict_variables' => false]);
 $twig->addFunction(new \Twig\TwigFunction('function', fn ($name, ...$args) => $name(...$args)));
 $twig->addFunction(new \Twig\TwigFunction('icon', fn () => ''));
+$twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset_widths', fn () => ''));
 $twig->addFilter(new \Twig\TwigFilter('plain', fn (?string $text) => html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+$twig->addFilter(new \Twig\TwigFilter('rows', fn ($value) => is_array($value) ? $value : []));
+$twig->addFilter(new \Twig\TwigFilter('format_duration', fn () => ''));
 $twig->addFilter(new \Twig\TwigFilter('imgproxy', fn ($src, $width, $height) => $src . '?w=' . $width . '&h=' . $height));
 
 $failures = [];
@@ -231,6 +239,36 @@ $check(
     ['<img src=x', '<script>'],
     ['&lt;img src=x', '&lt;script&gt;']
 );
+
+$gemist = fn (array $videos, array $broadcasts): string => $twig->render('blocks/blok_gemist.twig', [
+    'options' => ['radio_gemist_baseurl' => 'https://example.test/<date>' . $attribute_payload, 'radio_gemist_file' => 'Y-m-d_H'],
+    'block' => [
+        'heading' => $script_payload,
+        'videos' => $videos,
+        'shows' => [['show' => ['title' => 'Sport' . $text_payload, 'link' => 'https://example.test/sport' . $attribute_payload]]],
+        'broadcasts' => $broadcasts,
+        'radio_shows' => [['show' => ['title' => 'Jazz' . $text_payload, 'link' => 'https://example.test/jazz' . $attribute_payload]]],
+    ],
+]);
+$gemist_tv = [['show' => ['title' => 'Journaal', 'link' => 'https://example.test/journaal'], 'video' => ['id' => 'a', 'name' => $text_payload]]];
+$gemist_fm = [
+    [
+        'show' => ['title' => 'R&amp;B ' . $text_payload, 'link' => 'https://example.test/show' . $attribute_payload],
+        'date' => \Carbon\Carbon::parse('2026-11-24'),
+        'times' => [\Carbon\Carbon::parse('2026-11-24 22:00'), \Carbon\Carbon::parse('2026-11-24 23:00')],
+    ],
+];
+$check(
+    'blok_gemist.twig (TV and FM)',
+    $gemist($gemist_tv, $gemist_fm),
+    ['<img src=x', '<script>', '" onerror="'],
+    ['R&amp;B &lt;img src=x', '&lt;script&gt;', 'https://example.test/2026-11-24_22', 'https://example.test/2026-11-24_23', 'dinsdag 24 november', 'value="tv" checked', 'value="fm"']
+);
+$check('blok_gemist.twig (closed side)', strstr($gemist($gemist_tv, $gemist_fm), 'class="hidden '), ['ZuidWest TV', 'Journaal', 'Sport'], ['ZuidWest FM', 'Jazz']);
+// The switch needs two sides. Without it, the only side with content is open.
+$check('blok_gemist.twig (only TV)', $gemist($gemist_tv, []), ['type="radio"', 'class="hidden ', 'ZuidWest FM', 'Jazz'], ['ZuidWest TV', 'Sport', 'https://example.test/journaal?v=a"']);
+$check('blok_gemist.twig (only FM)', $gemist([], $gemist_fm), ['type="radio"', 'class="hidden ', 'ZuidWest TV', 'Sport'], ['ZuidWest FM', 'Jazz']);
+$check('blok_gemist.twig (nothing)', $gemist([], []), ['<div'], []);
 
 // Cover every broadcast sink and detect double encoding.
 $show = [

@@ -104,41 +104,13 @@ class BroadcastSchedule
             }
         }
 
-        // Request published posts explicitly because the payload is cached
-        // publicly and must not include private shows visible to an editor.
-        $shows = Timber::get_posts([
-            'post_type' => 'fm',
-            'post_status' => 'publish',
-            'posts_per_page' => -1,
-            'ignore_sticky_posts' => true,
-        ]);
-
-        $showRules = [];
-        foreach ($shows as $show) {
-            $rules = $show->schedule();
-            if ($rules) {
-                $showRules[] = [$show, $rules];
-            }
-        }
-
-        $date = clone $scheduleStart;
-        while ($date <= $scheduleEnd) {
+        $shows = [...self::radioShows()];
+        for ($date = new Carbon($scheduleStart); $date <= $scheduleEnd; $date->addDay()) {
             // Ensure all seven days exist, including days without configured broadcasts.
             $day = $this->getBroadcastDay($date);
-            $date->add(new \DateInterval('P1D'));
-        }
-
-        foreach ($this->days as $day) {
-            $dayname = $day->getName();
-            foreach ($showRules as [$show, $rules]) {
-                foreach ($rules as $rule) {
-                    if (!in_array($dayname, $rule['fm_show_dagen'])) {
-                        continue;
-                    }
-
-                    $start = new Carbon($day->date)->setTimeFromTimeString($rule['fm_show_starttijd']);
-                    $end = RadioBroadcast::ruleEnd(new Carbon($day->date), $rule['fm_show_eindtijd']);
-                    $day->addRadio(new RadioBroadcast($show, $start, $end));
+            foreach ($shows as $show) {
+                foreach ($show->broadcastsOn($date) as $broadcast) {
+                    $day->addRadio($broadcast);
                 }
             }
         }
@@ -164,22 +136,20 @@ class BroadcastSchedule
             }
         }
 
-        // Normalize the schedule to today plus the next six calendar days.
         ksort($this->days);
+    }
 
-        $today = new DateTime('now', wp_timezone());
-        $today->setTime(0, 0);
-
-        while (true) {
-            $day = current($this->days);
-            if ($day->date == $today) {
-                break;
-            }
-
-            array_shift($this->days);
-        }
-
-        $this->days = array_slice($this->days, 0, 7);
+    /** Returns the published radio shows. WordPress answers the same query from its cache the second time. */
+    public static function radioShows(): iterable
+    {
+        // Request published posts explicitly because the payload is cached
+        // publicly and must not include private shows visible to an editor.
+        return Timber::get_posts([
+            'post_type' => 'fm',
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'ignore_sticky_posts' => true,
+        ]);
     }
 
     /**
