@@ -34,7 +34,8 @@ add_action('rest_api_init', function () {
             'permission_callback' => $can_edit,
             'args' => ['url' => ['type' => 'string', 'required' => true]],
             'callback' => function (WP_REST_Request $request) {
-                $video = VideoRenderer::resolveVideo($request['url']);
+                // Asks Bunny first, so opening a fragment refreshes the copy for the pages. Without an answer the panel uses the copy.
+                $video = VideoRenderer::resolveVideo($request['url'], fresh: true);
                 $state = match (true) {
                     !$video => 'unknown',
                     $video->isAvailable() => 'ready',

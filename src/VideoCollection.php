@@ -49,8 +49,8 @@ class VideoCollection
             $date = new DateTime($broadcastDate, wp_timezone());
             $video->_broadcastDate = $date->format('c');
             $video->_broadcastTimestamp = $date->getTimestamp();
-        } catch (\Exception) {
-            // Unparseable dates remain unavailable.
+        } catch (\Exception | \TypeError) {
+            // Unparseable dates remain unavailable. A list or map in the YAML gives a TypeError.
         }
 
         return $video;
