@@ -11,6 +11,7 @@
 use Streekomroep\BroadcastDay;
 use Streekomroep\Fragment;
 use Streekomroep\RadioGemist;
+use Streekomroep\VideoRenderer;
 
 $context = Timber::context();
 
@@ -27,9 +28,6 @@ if ($timber_post->post_type == 'fragment') {
     /** @var Fragment $timber_post */
     $context['posts'] = fragment_get_posts($timber_post->id);
     $context['embed'] = $timber_post->getEmbed();
-    if ($context['embed']) {
-        zw_require_videojs();
-    }
 }
 
 $relatedPosts = fn (string $taxonomy, int $termId, string $postType, bool $includeChildren = true) => Timber::get_posts(
@@ -96,18 +94,6 @@ if ($timber_post->post_type == 'tv') {
                 $pieces[] = new \Streekomroep\VideoObject($videoData);
                 return $pieces;
             }, 11, 2);
-            add_filter('wpseo_schema_imageobject', function ($data, $context) use ($video) {
-                $thumb = zw_imgproxy(
-                    $video->getThumbnail(),
-                    \Streekomroep\VideoSeo::OG_IMAGE_WIDTH,
-                    \Streekomroep\VideoSeo::OG_IMAGE_HEIGHT
-                );
-                $data['url'] = $thumb;
-                $data['contentUrl'] = $thumb;
-                $data['width'] = \Streekomroep\VideoSeo::OG_IMAGE_WIDTH;
-                $data['height'] = \Streekomroep\VideoSeo::OG_IMAGE_HEIGHT;
-                return $data;
-            }, 10, 2);
             add_filter('wpseo_schema_webpage', function ($data, $context) use ($video, $videoData, $videoId) {
                 $data['description'] = $video->getDescription();
                 $data['name'] = $videoData->name;
@@ -124,7 +110,7 @@ if ($timber_post->post_type == 'tv') {
             $context['older'] = $olderVideo;
             $context['newer'] = $newerVideo;
             zw_require_videojs();
-            $context['embed'] = \Streekomroep\VideoRenderer::renderPlayer($video);
+            $context['embed'] = VideoRenderer::renderPlayer($video);
             Timber::render('single-tv-video.twig', $context);
             return;
         }
@@ -148,11 +134,11 @@ if ($timber_post->post_type == 'fm') {
     $published = $show->post_status === 'publish';
     $rules = $show->schedule();
     $recordingDays = $published ? iterator_to_array(RadioGemist::days($rules)) : [];
-    $retention = (int)get_field('radio_gemist_retentie', 'option');
 
     // Prefer whole weeks in the listener-facing retention copy.
     $retentionLabel = null;
-    if ($retention > 0 && $recordingDays) {
+    if ($recordingDays) {
+        $retention = (int)get_field('radio_gemist_retentie', 'option');
         $weeks = intdiv($retention, 7);
         $retentionLabel = $retention % 7 === 0 ? ($weeks === 1 ? '1 week' : $weeks . ' weken') : ($retention === 1 ? '1 dag' : $retention . ' dagen');
     }
@@ -176,16 +162,10 @@ if ($timber_post->post_gekoppeld_fragment) {
     if ($fragment) {
         $posterUrl = null;
         if ($timber_post->meta('post_fragment_is_featured')) {
-            $thumbnailUrl = get_the_post_thumbnail_url($timber_post->ID, 'full');
-            if ($thumbnailUrl) {
-                $posterUrl = zw_imgproxy($thumbnailUrl, 1280, 720);
-            }
+            $posterUrl = VideoRenderer::posterUrl(get_the_post_thumbnail_url($timber_post->ID, 'full'));
         }
 
         $context['embed'] = $fragment->getEmbed($posterUrl);
-        if ($context['embed']) {
-            zw_require_videojs();
-        }
     }
 }
 

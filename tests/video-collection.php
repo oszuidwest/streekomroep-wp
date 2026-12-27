@@ -7,7 +7,6 @@
 require __DIR__ . '/../vendor/autoload.php';
 
 const ZW_TV_META_VIDEOS = 'bunny_data';
-const ZW_BUNNY_LIBRARY_TV = -1;
 
 $settings = ['bunny_cdn_library_id' => 1, 'bunny_cdn_hostname' => 'https://cdn', 'bunny_cdn_api_key' => 'key'];
 $post_meta = [];
@@ -25,33 +24,43 @@ function get_post_meta(int $id, string $key, bool $single): mixed
     return $post_meta[$id][$key] ?? '';
 }
 
+function wp_timezone(): DateTimeZone
+{
+    return new DateTimeZone('Europe/Amsterdam');
+}
+
 use Streekomroep\BunnyClient;
 use Streekomroep\BunnyCredentials;
 use Streekomroep\Video;
 use Streekomroep\VideoCollection;
 
+// A video, and the description and broadcast date to store for it.
+$described = fn (string $text) => (object) ['metaTags' => [(object) ['property' => 'description', 'value' => $text]]];
 $cases = [
-    'null metaTags' => [(object) ['metaTags' => null], ''],
-    'missing metaTags' => [(object) [], ''],
-    'object metaTags' => [(object) ['metaTags' => (object) ['property' => 'description']], ''],
-    'null metaTag entry' => [(object) ['metaTags' => [null, (object) ['property' => 'description', 'value' => 'Tekst']]], 'Tekst'],
-    'plain description' => [(object) ['metaTags' => [(object) ['property' => 'description', 'value' => 'Tekst']]], 'Tekst'],
+    'null metaTags' => [(object) ['metaTags' => null], '', null],
+    'missing metaTags' => [(object) [], '', null],
+    'object metaTags' => [(object) ['metaTags' => (object) ['property' => 'description']], '', null],
+    'null metaTag entry' => [(object) ['metaTags' => [null, (object) ['property' => 'description', 'value' => 'Tekst']]], 'Tekst', null],
+    'plain description' => [$described('Tekst'), 'Tekst', null],
+    'broadcast date' => [$described("---\nbroadcast_date: 2026-12-25 18:00\n---\nTekst"), 'Tekst', '2026-12-25T18:00:00+01:00'],
+    'broadcast date as a list' => [$described("---\nbroadcast_date: [2026, 12, 25]\n---\nTekst"), 'Tekst', null],
 ];
 
 $failures = [];
-foreach ($cases as $name => [$video, $expected]) {
-    VideoCollection::preprocessOne($video);
-    if ($video->_description !== $expected || $video->_broadcastTimestamp !== null) {
-        $failures[] = sprintf('%s: expected description %s without timestamp, got %s with timestamp %s', $name, json_encode($expected), json_encode($video->_description), json_encode($video->_broadcastTimestamp));
+foreach ($cases as $name => [$video, $expected, $date]) {
+    $video = VideoCollection::prepareForStorage($video);
+    if ($video->_description !== $expected || $video->_broadcastDate !== $date || $video->_broadcastTimestamp !== ($date ? strtotime($date) : null)) {
+        $failures[] = sprintf('%s: expected description %s with date %s, got %s with date %s and timestamp %s', $name, json_encode($expected), json_encode($date), json_encode($video->_description), json_encode($video->_broadcastDate), json_encode($video->_broadcastTimestamp));
     }
 }
 
 // ID 0 matches an empty library ID. Each case needs its own ID, because lookups are cached.
-foreach ([[0, null, 'https://f', false], [2, 2, null, false], [3, 3, 'https://f', true]] as [$libraryId, $savedId, $hostname, $expected]) {
+foreach ([[0, null, 'https://f', null], [2, 2, null, null], [3, 3, 'https://f', 3], ['fragmenten', 4, 'https://f', 4]] as [$libraryId, $savedId, $hostname, $expected]) {
     $settings['bunny_cdn_library_id_fragmenten'] = $savedId;
     $settings['bunny_cdn_hostname_fragmenten'] = $hostname;
-    if ((BunnyClient::getCredentials($libraryId) !== null) !== $expected) {
-        $failures[] = sprintf('library %d: expected credentials %s', $libraryId, json_encode($expected));
+    $actual = BunnyClient::getCredentials($libraryId)?->libraryId;
+    if ($actual !== $expected) {
+        $failures[] = sprintf('library %s: expected ID %s, got %s', $libraryId, json_encode($expected), json_encode($actual));
     }
 }
 
@@ -99,8 +108,18 @@ if ($duplicate !== VideoCollection::forTvShow(10)[0]) {
     $failures[] = 'duplicate GUID: expected the newest available episode from the sorted list';
 }
 
+if ($duplicate?->getDuration() !== 0) {
+    $failures[] = 'stored episode without a length: expected zero duration';
+}
+
 if (VideoCollection::findVideo(10, 'missing') !== null || VideoCollection::forTvShow(11) !== []) {
     $failures[] = 'lookup: expected no episode for an unknown GUID or non-array meta';
+}
+
+$read = ['guid', 'title', 'status', 'length', 'width', 'height', 'availableResolutions', 'thumbnailFileName'];
+$stored = array_keys((array) VideoCollection::prepareForStorage((object) (array_fill_keys($read, 1) + ['views' => 7, 'totalWatchTime' => 9, 'metaTags' => null])));
+if ($stored !== [...$read, '_broadcastDate', '_broadcastTimestamp', '_description']) {
+    $failures[] = 'stored fields: got ' . json_encode($stored);
 }
 
 if ($post_meta_reads !== 2) {

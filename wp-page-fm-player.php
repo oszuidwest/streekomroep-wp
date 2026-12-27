@@ -36,7 +36,6 @@ $streamTypes = [
     'radio_webplayer_hls_stream' => 'application/x-mpegURL',
     'radio_webplayer_aac_stream' => 'audio/aac',
     'radio_webplayer_mp3_stream' => 'audio/mpeg',
-    'radio_webplayer_ogg_stream' => 'audio/ogg',
 ];
 
 $context['stream_sources'] = [];

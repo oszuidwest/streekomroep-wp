@@ -24,9 +24,39 @@ function get_post_type_archive_link(string $post_type): string
     return 'https://example.test/' . $post_type;
 }
 
-// The test only needs base.twig's content block.
+function zw_imgproxy(string $src, $width, $height): string
+{
+    return sprintf('https://imgproxy.test/%dx%d/%s', $width, $height, $src);
+}
+
+function wp_unique_id(string $prefix): string
+{
+    return $prefix . '1';
+}
+
+// VideoRenderer picks its markup by request context; tests flip $is_feed.
+$is_feed = false;
+function is_feed(): bool
+{
+    return $GLOBALS['is_feed'];
+}
+
+function is_admin(): bool
+{
+    return false;
+}
+
+function wp_is_serving_rest_request(): bool
+{
+    return false;
+}
+
+// The tests only need base.twig's content block, and no tile thumbnails.
 $loader = new \Twig\Loader\ChainLoader([
-    new \Twig\Loader\ArrayLoader(['base.twig' => '{% block content %}{% endblock %}']),
+    new \Twig\Loader\ArrayLoader([
+        'base.twig' => '{% block content %}{% endblock %}',
+        'partial/post-thumbnail-4-3.twig' => '',
+    ]),
     new \Twig\Loader\FilesystemLoader(__DIR__ . '/../templates'),
 ]);
 
@@ -34,8 +64,11 @@ $loader = new \Twig\Loader\ChainLoader([
 $twig = new \Twig\Environment($loader, ['autoescape' => false, 'strict_variables' => false]);
 $twig->addFunction(new \Twig\TwigFunction('function', fn ($name, ...$args) => $name(...$args)));
 $twig->addFunction(new \Twig\TwigFunction('icon', fn () => ''));
+$twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset', fn () => ''));
+$twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset_widths', fn () => ''));
 $twig->addFilter(new \Twig\TwigFilter('plain', fn (?string $text) => html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 $twig->addFilter(new \Twig\TwigFilter('rows', fn ($value) => is_array($value) ? $value : []));
+$twig->addFilter(new \Twig\TwigFilter('format_duration', fn () => ''));
 $twig->addFilter(new \Twig\TwigFilter('imgproxy', fn ($src, $width, $height) => $src . '?w=' . $width . '&h=' . $height));
 
 $failures = [];
@@ -208,18 +241,41 @@ $check(
     ['&lt;img src=x', '&lt;script&gt;']
 );
 
+$gemist = fn (array $videos, array $broadcasts): string => $twig->render('blocks/blok_tv_gemist.twig', [
+    'options' => ['radio_gemist_baseurl' => 'https://example.test/<date>' . $attribute_payload, 'radio_gemist_file' => 'Y-m-d_H'],
+    'block' => ['heading' => $script_payload, 'videos' => $videos, 'shows' => [], 'broadcasts' => $broadcasts],
+]);
+$gemist_tv = [['show' => ['title' => 'Journaal', 'link' => 'https://example.test/tv'], 'video' => ['id' => 'a', 'name' => 'Aflevering']]];
+$gemist_fm = [
+    [
+        'show' => ['title' => 'R&amp;B ' . $text_payload, 'link' => 'https://example.test/show' . $attribute_payload],
+        'date' => \Carbon\Carbon::parse('2026-11-24'),
+        'times' => [\Carbon\Carbon::parse('2026-11-24 22:00'), \Carbon\Carbon::parse('2026-11-24 23:00')],
+    ],
+];
 $check(
-    'blok_fm_gemist.twig (text and attributes)',
-    $twig->render('blocks/blok_fm_gemist.twig', [
-        'options' => ['radio_gemist_baseurl' => 'https://example.test/<date>' . $attribute_payload, 'radio_gemist_file' => 'Y-m-d_H'],
-        'block' => [
-            'tekst_boven_audio' => $script_payload,
-            'broadcasts' => [['show' => ['title' => 'R&amp;B ' . $text_payload, 'link' => 'https://example.test/show' . $attribute_payload], 'times' => [\Carbon\CarbonImmutable::parse('2026-11-24 07:00')]]],
-        ],
-    ]),
+    'blok_tv_gemist.twig (text and attributes)',
+    $gemist($gemist_tv, $gemist_fm),
     ['<img src=x', '<script>', '" onerror="'],
-    ['R&amp;B &lt;img src=x', '&lt;script&gt;', 'https://example.test/2026-11-24_07', 'dinsdag 24 november']
+    ['R&amp;B &lt;img src=x', '&lt;script&gt;', 'https://example.test/2026-11-24_22', 'https://example.test/2026-11-24_23', 'dinsdag 24 november']
 );
+
+// The switch needs two sides. Without it, the only side with content is open.
+$gemist_cases = [
+    'TV and FM' => [$gemist_tv, $gemist_fm, ['tv', 'fm'], ['TV', 'FM'], true],
+    'only TV' => [$gemist_tv, [], [], ['TV'], false],
+    'only FM' => [[], $gemist_fm, [], ['FM'], false],
+    'nothing' => [[], [], [], [], false],
+];
+foreach ($gemist_cases as $label => [$videos, $broadcasts, $options, $sides, $fm_closed]) {
+    $html = $gemist($videos, $broadcasts);
+    preg_match_all('/<input [^>]*value="(\w+)"/', $html, $inputs);
+    preg_match_all('/Meer van ZuidWest (\w+)/', $html, $panels);
+    $actual = [$inputs[1], $panels[1], str_contains($html, 'class="hidden ')];
+    if ($actual !== [$options, $sides, $fm_closed] || ($options && !preg_match('/value="tv" checked/', $html))) {
+        $failures[] = sprintf('blok_tv_gemist.twig (%s): got %s', $label, json_encode($actual));
+    }
+}
 
 // Cover every broadcast sink and detect double encoding.
 $show = [
@@ -280,6 +336,132 @@ $check_hooks(
     'page-fm-player.twig (volume)',
     $fm_page_html['stream'],
     ['data-volume-control', 'data-volume-toggle', 'data-volume-panel', 'data-volume', 'data-volume-value']
+);
+
+// One render covers quotes, entities, a </script> URL, malformed UTF-8 and an empty stream field.
+$tv_poster = 'https://example.test/p.jpg</script><script>alert(4)</script>';
+$tv_post = fn (array $meta) => new class ($meta) {
+    public string $title = "TV &quot;Live&quot; \xC3";
+    public string $link = 'https://example.test/tv/';
+
+    public function __construct(private array $meta)
+    {
+    }
+
+    public function meta(string $key): mixed
+    {
+        return $this->meta[$key] ?? null;
+    }
+
+    public function date(): string
+    {
+        return '2026-11-30T12:00:00+01:00';
+    }
+};
+
+$tv_scripts = $xpath_for($twig->load('page-tv-player.twig')->renderBlock('head', [
+    'post' => $tv_post(['tv_webplayer_poster' => $tv_poster]),
+    'tv_today' => [['name' => 'Het "Nieuws"'], ['name' => 'Sport &amp; Zo']],
+]))->query('//script');
+$tv_data = json_decode((string) $tv_scripts->item(0)?->textContent, true);
+$tv_expected = [
+    'name' => "TV \"Live\" \u{FFFD} - Live",
+    'description' => "TV \"Live\" \u{FFFD} - Live televisie met vandaag Het \"Nieuws\" en Sport & Zo",
+    'thumbnailUrl' => $tv_poster,
+    'embedUrl' => 'https://example.test/tv/',
+    'uploadDate' => '2026-11-30T12:00:00+01:00',
+];
+
+if (
+    $tv_scripts->length !== 1
+    || $tv_scripts->item(0)->getAttribute('type') !== 'application/ld+json'
+    || str_contains($tv_scripts->item(0)->textContent, '<')
+    || array_intersect_key($tv_data ?? [], $tv_expected + ['contentUrl' => null]) !== $tv_expected
+) {
+    $failures[] = 'page-tv-player.twig (JSON-LD): ' . $tv_scripts->length . ' script element(s), data ' . json_encode($tv_data);
+}
+
+// Player URLs come from page and fragment settings; both attribute and protocol payloads must be neutralised.
+$tv_meta = [
+    'tv_webplayer_poster' => 'https://example.test/poster.jpg' . $attribute_payload,
+    'tv_webplayer_hls_stream' => 'https://example.test/live.m3u8' . $attribute_payload,
+];
+$check(
+    'page-tv-player.twig',
+    $twig->render('page-tv-player.twig', ['tv_channels' => [], 'post' => $tv_post($tv_meta)]),
+    ['" onerror="'],
+    [
+        '<hlsjs-video autoplay playsinline src="https://example.test/live.m3u8',
+        '<video slot="media" controls preload="none" playsinline poster="https://example.test/poster.jpg',
+        '" src="https://example.test/live.m3u8',
+    ]
+);
+
+// Without a usable stream URL the player gets no source at all, not an empty one.
+foreach (['no stream' => null, 'unsafe stream' => $protocol_payload] as $label => $stream) {
+    $check(
+        sprintf('page-tv-player.twig (%s)', $label),
+        $twig->render('page-tv-player.twig', ['tv_channels' => [], 'post' => $tv_post(['tv_webplayer_hls_stream' => $stream])]),
+        ['javascript:', ' src="'],
+        ['<hlsjs-video autoplay playsinline>', '<video slot="media" controls']
+    );
+}
+
+$check(
+    'partial/player-audio-fragment.twig',
+    $twig->render('partial/player-audio-fragment.twig', [
+        'src' => $protocol_payload,
+        'poster_url' => 'https://example.test/poster.jpg' . $attribute_payload,
+    ]),
+    ['javascript:', '" onerror="'],
+    ['poster="https://example.test/poster.jpg', '<video src=""', ' controls autoplay']
+);
+
+$bunny_video = new \Streekomroep\Video(
+    new \Streekomroep\BunnyCredentials(1, 'https://cdn.example.test', 'key'),
+    (object) [
+        'guid' => 'g',
+        'width' => 16,
+        'height' => 9,
+        'thumbnailFileName' => 't.jpg',
+        'availableResolutions' => '360p,720p,1080p',
+        'length' => 508,
+    ]
+);
+$check(
+    'VideoRenderer',
+    \Streekomroep\VideoRenderer::renderPlayer($bunny_video, 'https://example.test/poster.jpg' . $attribute_payload),
+    ['" onerror="'],
+    [
+        'poster="https://example.test/poster.jpg',
+        '<hlsjs-video src="https://cdn.example.test/g/playlist.m3u8" playsinline><video slot="media" controls',
+        'src="https://cdn.example.test/g/play_720p.mp4"',
+        '</hlsjs-video><span class="video-duration">8:28</span></video-skin>',
+    ]
+);
+
+$is_feed = true;
+$check(
+    'VideoRenderer (feed)',
+    \Streekomroep\VideoRenderer::renderPlayer($bunny_video),
+    ['<hlsjs-video', '<video-player'],
+    ['<video slot="media" controls preload="none" playsinline poster="https://imgproxy.test/1280x0/https://cdn.example.test/g/t.jpg" src="https://cdn.example.test/g/play_720p.mp4"']
+);
+$is_feed = false;
+
+// The datetime attribute comes from the post timestamp, not from the localized display date.
+$dated_post = new class {
+    public function date(?string $format = null): string
+    {
+        return $format === 'c' ? '2026-05-07T10:05:00+02:00' : '7 mei 2026';
+    }
+};
+
+$check(
+    'tile-post.twig (time)',
+    $twig->render('partial/tile-post.twig', ['post' => $dated_post, 'region' => false, 'summary' => false]),
+    [],
+    ['<time datetime="2026-05-07T10:05:00+02:00">7 mei 2026</time>']
 );
 
 if ($failures) {

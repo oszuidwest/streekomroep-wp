@@ -1,8 +1,8 @@
 <div class="bg-gray-800 text-white dark:border-t dark:border-gray-700/50">
     <div class="w-full mx-auto max-w-960 px-4 pt-4">
 
-        {% if block.tekst_boven_fragmenten %}
-            <h2 class="font-bold text-3xl pb-4">{{ block.tekst_boven_fragmenten }}</h2>
+        {% if block.heading %}
+            <h2 class="font-bold text-3xl pb-4">{{ block.heading|e }}</h2>
         {% endif %}
 
         {% set post = block.posts[0] %}

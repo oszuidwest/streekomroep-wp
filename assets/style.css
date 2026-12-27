@@ -1,7 +1,16 @@
 @import "tailwindcss";
+/* `npm run build:fonts` copies the font files to dist/files, where these stylesheets look
+   for them. 600 is bold text in a quote. */
+@import "@fontsource/nunito/400.css";
+@import "@fontsource/nunito/600.css";
+@import "@fontsource/nunito/700.css";
+@import "@fontsource/nunito/800.css";
+@import "@fontsource/nunito/900.css";
+@import "@videojs/cdn/global.css";
 @import "./collapsible-icons.css";
 
 @config "../tailwind.config.js";
+@source not "./blocks/editor.jsx";
 
 .play-button-icon > svg {
     @apply block w-6 h-6;
@@ -115,10 +124,15 @@
     margin: 0;
 }
 
-/* Captions of any block (image, table, embed). The typography plugin's image
-   margins would push the caption away from the image. */
-.prose figure:has(> figcaption):not(.not-prose *) img {
+.prose figure:not(.not-prose *) img {
     margin-block: 0;
+}
+
+@layer utilities {
+    .prose .size-full:not(.not-prose *) {
+        width: auto;
+        height: auto;
+    }
 }
 
 /* Core makes the link inline-block, which adds a line box gap below the image. */
@@ -144,8 +158,24 @@
     overflow-wrap: break-word;
 }
 
-.prose .video-js video {
-    margin: 0;
+/* Match the player's corners to the rest of the site. */
+video-player,
+live-video-player {
+    --media-border-radius: var(--radius-sm);
+}
+
+/* The duration under the centre play button. assets/videojs/skin.js shows it until playback
+   starts, so it never shows without Video.js. The offset follows the button, which is
+   smaller in players under 22.5rem. */
+.video-duration {
+    /* 8px under the play button, as a blurred glass pill. */
+    @apply hidden pointer-events-none absolute left-1/2 top-[calc(50%+37.5px)] z-30 -translate-x-1/2 rounded-full bg-black/55 px-3 py-[5px] text-sm leading-4 font-bold tabular-nums text-white backdrop-blur-md;
+}
+
+@container (width < 22.5rem) {
+    .video-duration {
+        top: calc(50% + 29px);
+    }
 }
 
 /* Details block. Consecutive ones share one frame. */

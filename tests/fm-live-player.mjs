@@ -10,15 +10,11 @@ class FakeEventTarget {
         this.listeners = new Map();
     }
 
-    addEventListener(type, listener) {
+    addEventListener(type, listener, capture = false) {
         const listeners = this.listeners.get(type) || [];
-        listeners.push(listener);
+        // A failed <source> does not bubble to the audio element.
+        listeners.push(capture ? listener : (event) => event.target === this && listener(event));
         this.listeners.set(type, listeners);
-    }
-
-    removeEventListener(type, listener) {
-        const listeners = this.listeners.get(type) || [];
-        this.listeners.set(type, listeners.filter((candidate) => candidate !== listener));
     }
 
     dispatch(type, detail = {}) {
@@ -26,18 +22,6 @@ class FakeEventTarget {
         for (const listener of [...(this.listeners.get(type) || [])]) {
             listener(event);
         }
-    }
-}
-
-class FakeSource extends FakeEventTarget {
-    constructor(src, type) {
-        super();
-        this.src = src;
-        this.type = type;
-    }
-
-    cloneNode() {
-        return new FakeSource(this.src, this.type);
     }
 }
 
@@ -62,9 +46,6 @@ class FakeAudio extends FakeEventTarget {
         super();
         this.sources = sources;
         this.attributes = new Map();
-        this.currentSrc = '';
-        this.currentTime = 0;
-        this.networkState = 1;
         this.paused = true;
         this.playCalls = 0;
         this.loadCalls = 0;
@@ -76,9 +57,6 @@ class FakeAudio extends FakeEventTarget {
     querySelector(selector) {
         if (selector === 'source[type="application/x-mpegURL"]') {
             return this.sources.find((source) => source.type === 'application/x-mpegURL') || null;
-        }
-        if (selector === 'source:not([type="application/x-mpegURL"])') {
-            return this.sources.find((source) => source.type !== 'application/x-mpegURL') || null;
         }
         return null;
     }
@@ -106,12 +84,10 @@ class FakeAudio extends FakeEventTarget {
         this.sources = sources;
     }
 
-    canPlayType() {
-        return 'maybe';
-    }
-
     load() {
         this.loadCalls++;
+        this.ended = false;
+        this.error = null;
     }
 
     play() {
@@ -126,20 +102,25 @@ class FakeAudio extends FakeEventTarget {
     }
 
     pause() {
+        if (this.paused) {
+            return;
+        }
         this.paused = true;
         this.dispatch('pause');
     }
 }
 
-function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, withHls = true, withHlsSource = true} = {}) {
+function createHarness({deferFirstPlay = false, withHls = true, withHlsSource = true, withIcecast = true} = {}) {
     const sources = [];
     if (withHlsSource) {
-        sources.push(new FakeSource('https://radio.example/live.m3u8', 'application/x-mpegURL'));
+        sources.push({src: 'https://radio.example/live.m3u8', type: 'application/x-mpegURL'});
     }
-    sources.push(
-        new FakeSource('https://radio.example/live.aac', 'audio/aac'),
-        new FakeSource('https://radio.example/live.mp3', 'audio/mpeg')
-    );
+    if (withIcecast) {
+        sources.push(
+            {src: 'https://radio.example/live.aac', type: 'audio/aac'},
+            {src: 'https://radio.example/live.mp3', type: 'audio/mpeg'}
+        );
+    }
 
     const audio = new FakeAudio(sources, {deferFirstPlay});
     const title = {textContent: 'ZuidWest FM'};
@@ -148,6 +129,7 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
     const pauseIcon = {hidden: true};
     const button = new FakeEventTarget();
     button.attributes = new Map();
+    button.label = () => button.attributes.get('aria-label');
     button.querySelector = (selector) => selector.includes('="play"') ? playIcon : pauseIcon;
     button.setAttribute = (name, value) => button.attributes.set(name, String(value));
     button.click = () => button.dispatch('click');
@@ -199,8 +181,7 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
     }
 
     class FakeHls {
-        static Events = {ERROR: 'error', LEVEL_UPDATED: 'level-updated'};
-        static ErrorTypes = {MEDIA_ERROR: 'mediaError'};
+        static Events = {ERROR: 'error'};
         static instances = [];
         static isSupported() {
             return true;
@@ -208,12 +189,8 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
 
         constructor() {
             this.listeners = new Map();
-            this.onceListeners = new Map();
-            this.startLoadCalls = 0;
-            this.stopLoadCalls = 0;
-            this.recoverMediaErrorCalls = 0;
             this.destroyCalls = 0;
-            this.liveSyncPosition = 0;
+            this.stopLoadCalls = 0;
             FakeHls.instances.push(this);
         }
 
@@ -221,17 +198,8 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
             this.listeners.set(type, listener);
         }
 
-        once(type, listener) {
-            this.onceListeners.set(type, listener);
-        }
-
-        emit(type, data) {
-            this.listeners.get(type)?.(type, data);
-            const onceListener = this.onceListeners.get(type);
-            if (onceListener) {
-                this.onceListeners.delete(type);
-                onceListener(type, data);
-            }
+        fail(fatal = true) {
+            this.listeners.get(FakeHls.Events.ERROR)(FakeHls.Events.ERROR, {fatal});
         }
 
         loadSource(url) {
@@ -239,24 +207,11 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
         }
 
         attachMedia(media) {
-            this.media = media;
             media.setAttribute('src', 'blob:https://radio.example/revoked');
-        }
-
-        startLoad() {
-            this.startLoadCalls++;
         }
 
         stopLoad() {
             this.stopLoadCalls++;
-        }
-
-        recoverMediaError() {
-            this.recoverMediaErrorCalls++;
-            if (pauseDuringRecovery) {
-                this.media.paused = true;
-                this.media.dispatch('pause');
-            }
         }
 
         destroy() {
@@ -264,7 +219,8 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
         }
     }
 
-    const window = {WebSocket: FakeWebSocket};
+    const window = new FakeEventTarget();
+    window.WebSocket = FakeWebSocket;
     if (withHls) {
         window.Hls = FakeHls;
     }
@@ -295,9 +251,9 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
         }
     };
 
+    const navigator = {mediaSession, onLine: true};
     vm.runInNewContext(playerSource, {
         AbortSignal: {timeout: () => null},
-        HTMLMediaElement: {NETWORK_NO_SOURCE: 3},
         JSON,
         Math,
         MediaMetadata: class {
@@ -313,7 +269,7 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
         clearTimeout: (id) => timers.delete(id),
         document,
         fetch: async () => ({ok: false}),
-        navigator: {mediaSession},
+        navigator,
         setInterval: () => 1,
         setTimeout(callback, ms = 0) {
             timers.set(nextTimer, {at: clock + ms, callback});
@@ -322,7 +278,14 @@ function createHarness({deferFirstPlay = false, pauseDuringRecovery = false, wit
         window
     });
 
-    return {advance, audio, artist, button, document, FakeHls, FakeWebSocket, mediaSession, title};
+    return {advance, audio, artist, button, document, FakeHls, FakeWebSocket, mediaSession, navigator, title, window};
+}
+
+function startPlaying(options) {
+    const harness = createHarness(options);
+    harness.button.click();
+    harness.audio.dispatch('playing');
+    return harness;
 }
 
 function addMetadataTrack(harness) {
@@ -344,7 +307,9 @@ test('fatal HLS errors select Icecast and preserve WebSocket metadata', () => {
     harness.button.click();
     const hls = harness.FakeHls.instances[0];
 
-    hls.emit(harness.FakeHls.Events.ERROR, {fatal: true, type: 'networkError'});
+    hls.fail(false);
+    assert.equal(harness.audio.playCalls, 1);
+    hls.fail();
 
     assert.equal(hls.destroyCalls, 1);
     assert.equal(harness.audio.getAttribute('src'), null);
@@ -364,7 +329,7 @@ test('fatal HLS errors replace owned ID3 metadata and reconnect the WebSocket', 
 
     assert.equal(harness.FakeWebSocket.instances[0].closed, true);
 
-    hls.emit(harness.FakeHls.Events.ERROR, {fatal: true, type: 'networkError'});
+    hls.fail();
 
     assert.equal(harness.title.textContent, 'ZuidWest FM');
     assert.equal(harness.artist.textContent, 'In heel West-Brabant');
@@ -377,10 +342,7 @@ test('fatal HLS errors replace owned ID3 metadata and reconnect the WebSocket', 
 });
 
 test('native HLS takes over valid ID3 metadata and falls back on playback errors', () => {
-    const harness = createHarness({withHls: false});
-    harness.button.click();
-    harness.audio.currentSrc = 'https://radio.example/live.m3u8';
-    harness.audio.dispatch('playing');
+    const harness = startPlaying({withHls: false});
     const socket = harness.FakeWebSocket.instances[0];
     socket.message({artist: 'WebSocket-artiest', title: 'WebSocket-titel'});
 
@@ -404,7 +366,7 @@ test('native HLS takes over valid ID3 metadata and falls back on playback errors
     assert.deepEqual(harness.audio.sources.map((source) => source.type), ['audio/aac', 'audio/mpeg']);
     assert.equal(harness.audio.playCalls, 2);
     assert.equal(harness.audio.paused, false);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Pauzeer');
+    assert.equal(harness.button.label(), 'Pauzeer');
 });
 
 test('an ID3 title without artist ends the current track', () => {
@@ -437,146 +399,55 @@ test('a title-only ID3 cue takes over from WebSocket metadata', () => {
     assert.equal(harness.artist.textContent, 'In heel West-Brabant');
 });
 
-test('fatal media recovery ignores an internal pause and still honours a user pause', () => {
-    const harness = createHarness({pauseDuringRecovery: true});
-    harness.button.click();
-    const hls = harness.FakeHls.instances[0];
-
-    hls.emit(harness.FakeHls.Events.ERROR, {
-        fatal: true,
-        type: harness.FakeHls.ErrorTypes.MEDIA_ERROR
-    });
-
-    assert.equal(hls.recoverMediaErrorCalls, 1);
-    assert.equal(hls.startLoadCalls, 2);
-    assert.equal(hls.stopLoadCalls, 0);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Pauzeer');
-
-    harness.button.click();
-
-    assert.equal(harness.audio.paused, true);
-    assert.equal(hls.stopLoadCalls, 1);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Luister live');
-});
-
 test('an aborted older play promise cannot cancel recovered playback', async () => {
     const harness = createHarness({deferFirstPlay: true});
     harness.button.click();
     const hls = harness.FakeHls.instances[0];
 
-    hls.emit(harness.FakeHls.Events.ERROR, {
-        fatal: true,
-        type: harness.FakeHls.ErrorTypes.MEDIA_ERROR
-    });
-    harness.audio.rejectFirstPlay(new Error('AbortError'));
+    hls.fail();
+    assert.equal(harness.audio.playCalls, 2);
+    harness.audio.rejectFirstPlay(new DOMException('Aborted', 'AbortError'));
     await Promise.resolve();
 
     assert.equal(harness.audio.paused, false);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Pauzeer');
+    assert.equal(harness.button.label(), 'Pauzeer');
 });
 
-test('a fatal media error after a user pause does not restart playback', () => {
-    const harness = createHarness();
-    harness.button.click();
-    const hls = harness.FakeHls.instances[0];
-    harness.button.click();
-    const playCalls = harness.audio.playCalls;
-    const startLoadCalls = hls.startLoadCalls;
+for (const action of ['user', 'system']) {
+    test(`a fatal HLS error after a ${action} pause cannot restart playback`, () => {
+        const {audio, button, FakeHls} = createHarness();
+        button.click();
+        const hls = FakeHls.instances[0];
+        if (action === 'user') {
+            button.click();
+        } else {
+            audio.pause();
+        }
 
-    hls.emit(harness.FakeHls.Events.ERROR, {
-        fatal: true,
-        type: harness.FakeHls.ErrorTypes.MEDIA_ERROR
+        hls.fail();
+
+        assert.equal(hls.stopLoadCalls, 1);
+        // The system only keeps its play button while the element still holds the stream.
+        assert.equal(hls.destroyCalls, 0);
+        assert.equal(audio.playCalls, 1);
+        assert.equal(audio.paused, true);
+        assert.equal(button.label(), 'Luister live');
     });
-
-    assert.equal(hls.recoverMediaErrorCalls, 1);
-    assert.equal(hls.startLoadCalls, startLoadCalls);
-    assert.equal(harness.audio.playCalls, playCalls);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Luister live');
-});
-
-test('a fatal network error after a user pause falls back without restarting playback', () => {
-    const harness = createHarness();
-    harness.button.click();
-    const hls = harness.FakeHls.instances[0];
-    harness.button.click();
-    const playCalls = harness.audio.playCalls;
-
-    hls.emit(harness.FakeHls.Events.ERROR, {fatal: true, type: 'networkError'});
-
-    assert.equal(hls.destroyCalls, 1);
-    assert.equal(harness.audio.playCalls, playCalls);
-    assert.equal(harness.audio.paused, true);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Luister live');
-});
-
-test('a system pause cancels recovery intent and Media Session stop stays stopped', () => {
-    const harness = createHarness();
-    harness.button.click();
-    const hls = harness.FakeHls.instances[0];
-
-    harness.audio.pause();
-    hls.emit(harness.FakeHls.Events.ERROR, {fatal: true, type: 'networkError'});
-
-    assert.equal(harness.audio.playCalls, 1);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Luister live');
-
-    harness.button.click();
-    harness.mediaSession.actions.get('stop')();
-    hls.emit(harness.FakeHls.Events.ERROR, {fatal: true, type: 'networkError'});
-
-    assert.equal(harness.audio.playCalls, 2);
-    assert.equal(harness.audio.paused, true);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Luister live');
-});
-
-test('a system pause after restarting a recovered stream cancels fallback intent', () => {
-    const harness = createHarness({pauseDuringRecovery: true});
-    harness.button.click();
-    const hls = harness.FakeHls.instances[0];
-
-    hls.emit(harness.FakeHls.Events.ERROR, {
-        fatal: true,
-        type: harness.FakeHls.ErrorTypes.MEDIA_ERROR
-    });
-    harness.button.click();
-    harness.button.click();
-    harness.audio.pause();
-    const playCalls = harness.audio.playCalls;
-
-    hls.emit(harness.FakeHls.Events.ERROR, {fatal: true, type: 'networkError'});
-
-    assert.equal(harness.audio.playCalls, playCalls);
-    assert.equal(harness.audio.paused, true);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Luister live');
-});
+}
 
 test('a late HLS error after a media element error cannot restart playback', () => {
-    const harness = createHarness();
+    const harness = createHarness({withIcecast: false});
     harness.button.click();
     const hls = harness.FakeHls.instances[0];
     harness.audio.paused = true;
     harness.audio.dispatch('error');
-    const playCalls = harness.audio.playCalls;
+    assert.equal(hls.stopLoadCalls, 1);
 
-    hls.emit(harness.FakeHls.Events.ERROR, {fatal: true, type: 'networkError'});
+    hls.fail();
 
-    assert.equal(harness.audio.playCalls, playCalls);
+    assert.equal(harness.audio.playCalls, 1);
     assert.equal(harness.audio.paused, true);
-    assert.equal(harness.button.attributes.get('aria-label'), 'Luister live');
-});
-
-test('a second fatal media error falls back to Icecast', () => {
-    const harness = createHarness();
-    harness.button.click();
-    const hls = harness.FakeHls.instances[0];
-    const fatalMediaError = {fatal: true, type: harness.FakeHls.ErrorTypes.MEDIA_ERROR};
-
-    hls.emit(harness.FakeHls.Events.ERROR, fatalMediaError);
-    hls.emit(harness.FakeHls.Events.ERROR, fatalMediaError);
-
-    assert.equal(hls.recoverMediaErrorCalls, 1);
-    assert.equal(hls.destroyCalls, 1);
-    assert.deepEqual(harness.audio.sources.map((source) => source.type), ['audio/aac', 'audio/mpeg']);
+    assert.equal(harness.button.label(), 'Luister live');
 });
 
 test('pausing after HLS metadata reconnects WebSocket metadata', () => {
@@ -592,25 +463,38 @@ test('pausing after HLS metadata reconnects WebSocket metadata', () => {
 
     assert.equal(harness.title.textContent, 'WebSocket-titel');
     assert.equal(harness.artist.textContent, 'WebSocket-artiest');
-    assert.equal(harness.button.attributes.get('aria-label'), 'Luister live');
+    assert.equal(harness.button.label(), 'Luister live');
 });
 
-test('rejecting the HLS source preserves WebSocket metadata', () => {
-    const harness = createHarness({withHls: false});
-    const hlsSource = harness.audio.sources[0];
-    const socket = harness.FakeWebSocket.instances[0];
+test('a browser that rejects the HLS source moves on to Icecast by itself', () => {
+    const {artist, audio, button, FakeWebSocket, title} = createHarness({withHls: false});
+    const [hlsSource, , lastSource] = audio.sources;
+    const socket = FakeWebSocket.instances[0];
     socket.message({artist: 'WebSocket-artiest', title: 'WebSocket-titel'});
 
-    harness.audio.dispatch('error', {target: hlsSource});
+    button.click();
+    assert.deepEqual(audio.sources.map((source) => source.type), ['application/x-mpegURL', 'audio/aac', 'audio/mpeg']);
+    audio.dispatch('error', {target: hlsSource});
 
+    assert.equal(button.label(), 'Pauzeer');
     assert.equal(socket.closed, false);
-    assert.equal(harness.title.textContent, 'WebSocket-titel');
-    assert.equal(harness.artist.textContent, 'WebSocket-artiest');
+    assert.equal(title.textContent, 'WebSocket-titel');
+    assert.equal(artist.textContent, 'WebSocket-artiest');
+
+    audio.dispatch('error', {target: lastSource});
+
+    // Icecast has already had its turn.
+    assert.equal(audio.playCalls, 1);
+    assert.equal(button.label(), 'Luister live');
+
+    const hlsOnly = createHarness({withHls: false, withIcecast: false});
+    hlsOnly.button.click();
+    hlsOnly.audio.dispatch('error', {target: hlsOnly.audio.sources[0]});
+    assert.equal(hlsOnly.button.label(), 'Luister live');
 });
 
-test('pausing an Icecast stream preserves the current metadata', () => {
-    const harness = createHarness({withHls: false, withHlsSource: false});
-    harness.button.click();
+test('a pause and resume by the system keeps the metadata and updates the button', () => {
+    const harness = startPlaying({withHls: false, withHlsSource: false});
     harness.FakeWebSocket.instances[0].message({
         artist: 'Testartiest',
         title: 'Testtitel'
@@ -620,14 +504,15 @@ test('pausing an Icecast stream preserves the current metadata', () => {
 
     assert.equal(harness.title.textContent, 'Testtitel');
     assert.equal(harness.artist.textContent, 'Testartiest');
-    assert.equal(harness.button.attributes.get('aria-label'), 'Luister live');
+    assert.equal(harness.button.label(), 'Luister live');
 
-    harness.button.click();
+    harness.audio.play();
+    harness.audio.dispatch('playing');
 
     assert.equal(harness.audio.playCalls, 2);
     assert.equal(harness.title.textContent, 'Testtitel');
     assert.equal(harness.artist.textContent, 'Testartiest');
-    assert.equal(harness.button.attributes.get('aria-label'), 'Pauzeer');
+    assert.equal(harness.button.label(), 'Pauzeer');
 });
 
 test('a connected WebSocket keeps its track after expires_at passes', () => {
@@ -688,9 +573,7 @@ test('reconnecting within the grace period keeps the current track', () => {
 });
 
 test('background playback keeps the lock screen on the WebSocket and clears it after an outage', () => {
-    const harness = createHarness({withHls: false, withHlsSource: false});
-    harness.button.click();
-    harness.audio.dispatch('playing');
+    const harness = startPlaying({withHls: false, withHlsSource: false});
     harness.FakeWebSocket.instances[0].message({artist: 'Testartiest', title: 'Testtitel'});
     harness.document.hidden = true;
     harness.document.dispatch('visibilitychange');
@@ -768,4 +651,203 @@ test('a reconnected socket that stays silent clears the track after the grace pe
 
     assert.equal(harness.title.textContent, 'ZuidWest FM');
     assert.equal(harness.mediaSession.metadata.title, 'ZuidWest FM');
+});
+
+test('a drop while online retries both servers until either one plays', () => {
+    for (const seconds of [10, 180]) {
+        const {audio, advance, button, FakeHls} = startPlaying();
+        const failHls = () => FakeHls.instances.at(-1).fail();
+        let down = true;
+        const attempts = [];
+        const play = audio.play.bind(audio);
+        audio.play = function () {
+            const result = play();
+            const onHls = Boolean(audio.getAttribute('src'));
+            attempts.push(onHls ? 'HLS' : 'Icecast');
+            if (!down) {
+                audio.dispatch('playing');
+            } else if (onHls) {
+                failHls();
+            } else {
+                audio.sources.forEach((source) => audio.dispatch('error', {target: source}));
+            }
+            return result;
+        };
+
+        failHls();
+        advance(seconds * 1000);
+        assert.equal(button.label(), 'Pauzeer');
+        assert.deepEqual(attempts.slice(0, 3), ['Icecast', 'HLS', 'Icecast']);
+        down = false;
+        const before = attempts.length;
+        advance(60000);
+        assert.equal(attempts.length, before + 1);
+        assert.equal(button.label(), 'Pauzeer');
+    }
+});
+
+test('every failed HLS attempt tries Icecast at once, not only the first', () => {
+    const {audio, advance, FakeHls} = startPlaying();
+    for (let i = 0; i < 4; i++) {
+        FakeHls.instances[i].fail();
+        assert.equal(audio.sources[0]?.type, 'audio/aac');
+        audio.dispatch('error');
+        advance(1000 * 2 ** i);
+        assert.equal(FakeHls.instances.length, i + 2);
+    }
+});
+
+test('one click or a lock screen stop cancels recovery even if already paused', () => {
+    for (const action of ['click', 'pause', 'stop']) {
+        const {audio, advance, button, mediaSession, window} = startPlaying({withHlsSource: false});
+        audio.ended = true;
+        audio.pause();
+        assert.equal(button.label(), 'Pauzeer');
+        assert.equal(button.querySelector('[data-play-icon="pause"]').hidden, false);
+        if (action === 'click') {
+            button.click();
+        } else {
+            mediaSession.actions.get(action)();
+        }
+
+        audio.dispatch('playing');
+        audio.dispatch('waiting');
+        audio.dispatch('error');
+        window.dispatch('online');
+        advance(60000);
+        assert.equal(audio.playCalls, 1);
+        assert.equal(button.label(), 'Luister live');
+        assert.equal(button.querySelector('[data-play-icon="play"]').hidden, false);
+        button.click();
+        assert.equal(audio.playCalls, 2);
+    }
+});
+
+test('brief bursts on Icecast do not prevent backoff or the final stop', () => {
+    const {audio, advance, button} = startPlaying({withHlsSource: false});
+    for (let i = 0; i < 40; i++) {
+        advance(29999);
+        audio.error = true;
+        audio.dispatch('error');
+        audio.pause();
+        advance(Math.min(2 ** i, 30) * 1000 - 1);
+        assert.equal(audio.playCalls, i + 1);
+        advance(1);
+        assert.equal(audio.playCalls, i + 2);
+        audio.dispatch('playing');
+    }
+    audio.dispatch('error');
+    advance(3600000);
+    assert.equal(audio.playCalls, 41);
+    assert.equal(button.label(), 'Luister live');
+    button.click();
+    assert.equal(audio.playCalls, 42);
+    audio.dispatch('error');
+    advance(1000);
+    assert.equal(audio.playCalls, 43);
+});
+
+test('half a minute of sound makes the next drop start with a short delay', () => {
+    const {audio, advance} = startPlaying({withHlsSource: false});
+    for (const delay of [1000, 2000, 4000]) {
+        audio.dispatch('error');
+        advance(delay);
+        audio.dispatch('playing');
+    }
+    advance(30000);
+    audio.dispatch('error');
+    advance(1000);
+    assert.equal(audio.playCalls, 5);
+});
+
+test('a stall while offline returns to HLS as soon as the browser is online', () => {
+    const {audio, advance, FakeHls, navigator, window} = startPlaying();
+    navigator.onLine = false;
+    audio.dispatch('waiting');
+    advance(60000);
+    assert.equal(audio.playCalls, 1);
+    navigator.onLine = true;
+    window.dispatch('online');
+    assert.equal(audio.playCalls, 2);
+    assert.equal(FakeHls.instances.length, 2);
+});
+
+test('a stalled native HLS stream gets 30 seconds, then Icecast, then HLS again', () => {
+    const {audio, advance} = startPlaying({withHls: false});
+    audio.dispatch('waiting');
+    advance(20000);
+    audio.dispatch('waiting');
+    advance(9999);
+    assert.equal(audio.playCalls, 1);
+    advance(1);
+    assert.equal(audio.sources[0].type, 'audio/aac');
+    advance(30000);
+    assert.equal(audio.sources[0].type, 'application/x-mpegURL');
+    audio.dispatch('playing');
+    advance(30000);
+    audio.dispatch('error');
+    assert.equal(audio.sources[0].type, 'audio/aac');
+});
+
+test('HLS alone handles first failure, replay and a long offline interval', () => {
+    const {audio, advance, button, FakeHls, navigator, window} = createHarness({withIcecast: false});
+    window.dispatch('online');
+    assert.equal(audio.playCalls, 0);
+    button.click();
+    window.dispatch('online');
+    assert.equal(audio.playCalls, 1);
+    FakeHls.instances[0].fail();
+    advance(60000);
+    assert.equal(button.label(), 'Luister live');
+    button.click();
+    assert.equal(FakeHls.instances[1].url, 'https://radio.example/live.m3u8');
+
+    audio.dispatch('playing');
+    navigator.onLine = false;
+    FakeHls.instances[1].fail();
+    advance(3600000);
+    assert.equal(audio.playCalls, 2);
+    navigator.onLine = true;
+    window.dispatch('online');
+    assert.equal(audio.playCalls, 3);
+    assert.equal(FakeHls.instances[2].url, 'https://radio.example/live.m3u8');
+});
+
+test('stale events cannot interrupt a fresh start after a quick stop', () => {
+    const {audio, advance, button, FakeHls, mediaSession} = createHarness();
+    button.click();
+    button.click();
+    button.click();
+    audio.dispatch('pause');
+    FakeHls.instances[0].fail();
+    assert.equal(FakeHls.instances[1].url, 'https://radio.example/live.m3u8');
+    audio.dispatch('playing');
+    audio.dispatch('waiting');
+    audio.dispatch('playing');
+    mediaSession.actions.get('play')();
+    advance(60000);
+    assert.equal(audio.playCalls, 2);
+    assert.equal(button.label(), 'Pauzeer');
+});
+
+test('a first start that is rejected gets one chance on Icecast', async () => {
+    const {audio, advance, button} = createHarness({deferFirstPlay: true});
+    button.click();
+    audio.rejectFirstPlay(new DOMException('Unsupported source', 'NotSupportedError'));
+    await Promise.resolve();
+    assert.equal(audio.sources[0]?.type, 'audio/aac');
+    audio.dispatch('error', {target: audio.sources[0]});
+    assert.equal(button.label(), 'Pauzeer');
+    advance(30000);
+    assert.equal(button.label(), 'Luister live');
+});
+
+test('a blocked fallback needs a click instead of more automatic attempts', async () => {
+    const {audio, advance, button, FakeHls} = startPlaying();
+    audio.play = () => Promise.reject(new DOMException('Blocked', 'NotAllowedError'));
+    FakeHls.instances[0].fail();
+    await Promise.resolve();
+    advance(60000);
+    assert.equal(button.label(), 'Luister live');
+    assert.equal(FakeHls.instances.length, 1);
 });

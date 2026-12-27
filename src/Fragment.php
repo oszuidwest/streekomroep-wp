@@ -9,22 +9,26 @@ class Fragment extends Post
     public const string TYPE_VIDEO = 'Video';
     public const string TYPE_AUDIO = 'Audio';
 
+    /**
+     * Renders the player and enqueues Video.js for it, so call it before wp_head.
+     */
     public function getEmbed(?string $posterUrl = null)
     {
-        if ($this->meta('fragment_type') === self::TYPE_VIDEO) {
-            $url = $this->meta('fragment_url', ['format_value' => false]);
-            if (!$url) {
-                return null;
-            }
-            return VideoRenderer::renderFromUrl($url, $posterUrl) ?: null;
-        } elseif ($this->meta('fragment_type') === self::TYPE_AUDIO) {
+        if ($url = $this->getAudioUrl()) {
+            zw_require_videojs('audio');
             return Timber::compile('partial/player-audio-fragment.twig', [
-                'fragment' => $this,
-                'poster_url' => $posterUrl,
+                'src' => $url,
+                'poster_url' => $posterUrl ?: VideoRenderer::posterUrl($this->thumbnail()),
             ]);
         }
 
-        return null;
+        $video = $this->getVideo();
+        if (!$video) {
+            return null;
+        }
+
+        zw_require_videojs();
+        return VideoRenderer::renderPlayer($video, $posterUrl);
     }
 
     /**
@@ -34,17 +38,22 @@ class Fragment extends Post
      */
     public function getSources(): array
     {
-        $url = $this->meta('fragment_url', ['format_value' => false]);
-        if (!$url) {
-            return [];
-        }
-
-        $type = $this->meta('fragment_type');
-        if ($type === self::TYPE_AUDIO) {
+        if ($url = $this->getAudioUrl()) {
             return [['type' => 'audio/mpeg', 'src' => $url]];
         }
 
-        $video = $type === self::TYPE_VIDEO ? VideoRenderer::resolveVideo($url) : null;
-        return $video?->isAvailable() ? $video->getSources() : [];
+        return $this->getVideo()?->getSources() ?? [];
+    }
+
+    public function getAudioUrl(): ?string
+    {
+        return $this->raw_meta('fragment_type') === self::TYPE_AUDIO ? ($this->raw_meta('fragment_url') ?: null) : null;
+    }
+
+    /** Returns the Bunny video once it is playable. */
+    public function getVideo(): ?Video
+    {
+        $video = $this->raw_meta('fragment_type') === self::TYPE_VIDEO ? VideoRenderer::resolveVideo((string) $this->raw_meta('fragment_url')) : null;
+        return $video?->isAvailable() ? $video : null;
     }
 }

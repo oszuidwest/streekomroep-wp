@@ -1,37 +1,45 @@
 {% extends 'base.twig' %}
 
 {% block head %}
-    <script type="application/ld+json">
-        {
-            "@context": "https://schema.org",
-            "@type": "VideoObject",
-            "name": "{{ post.title }} - Live",
-            "description": "{{ post.title }} - Live televisie{% if tv_today|length %} met vandaag {% for broadcast in tv_today %}{{ broadcast.name }}{% if loop.last %}{% elseif loop.revindex0 == 1 %} en {% else %}, {% endif %}{% endfor %}{% endif %}",
-            {% if post.meta('tv_webplayer_poster') %}"thumbnailUrl": "{{ post.meta('tv_webplayer_poster') }}",{% endif %}
-            {% if post.meta('tv_webplayer_hls_stream') %}"contentUrl": "{{ post.meta('tv_webplayer_hls_stream') }}",{% endif %}
-            "embedUrl": "{{ post.link }}",
-            "uploadDate": "{{ post.date('c') }}",
-            "publication": {
-                "@type": "BroadcastEvent",
-                "isLiveBroadcast": true,
-                "startDate": "{{ 'now'|date('Y-m-d') }}T00:00:00+01:00",
-                "endDate": "{{ 'now'|date('Y-m-d') }}T23:59:59+01:00"
-            }
-        }
-    </script>
+    {# Timber does not autoescape, so the JSON-LD is built as data and encoded in one go. #}
+    {% set title = post.title|plain %}
+    {% set broadcast_names = tv_today|map(broadcast => broadcast.name|plain) %}
+    {% set today = 'now'|date('Y-m-d') %}
+    {% set video = {
+        '@context': 'https://schema.org',
+        '@type': 'VideoObject',
+        name: title ~ ' - Live',
+        description: title ~ ' - Live televisie' ~ (broadcast_names is not empty ? ' met vandaag ' ~ broadcast_names|join(', ', ' en ')),
+        thumbnailUrl: post.meta('tv_webplayer_poster'),
+        contentUrl: post.meta('tv_webplayer_hls_stream'),
+        embedUrl: post.link,
+        uploadDate: post.date('c'),
+        publication: {
+            '@type': 'BroadcastEvent',
+            isLiveBroadcast: true,
+            startDate: today ~ 'T00:00:00+01:00',
+            endDate: today ~ 'T23:59:59+01:00',
+        },
+    }|filter(value => value) %}
+    {# JSON_HEX_TAG keeps "</script>" or "<!--" in a value from breaking the block; bad UTF-8 would otherwise empty it. #}
+    <script type="application/ld+json">{{ video|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_INVALID_UTF8_SUBSTITUTE')) }}</script>
 {% endblock %}
 
 {% block content %}
     <div class="bg-black text-white">
         <div class="w-full mx-auto lg:max-w-960 lg:pt-12 lg:mb-12">
-            <div class="aspect-video">
-                <div>
-                    <video class="video-js vjs-fluid vjs-big-play-centered" autoplay controls playsinline
-                        {% if post.meta('tv_webplayer_poster') %}poster="{{ post.meta('tv_webplayer_poster') }}"{% endif %}
-                        {% if post.meta('tv_webplayer_hls_stream') %}data-vjs-src="{{ post.meta('tv_webplayer_hls_stream') }}" data-vjs-type="application/x-mpegURL" data-vjs-live{% endif %}>
-                    </video>
-                </div>
-            </div>
+            {% set live_src = function('esc_url', post.meta('tv_webplayer_hls_stream')|default('')) %}
+            {% set live_poster = function('esc_url', post.meta('tv_webplayer_poster')|default('')) %}
+            <media-i18n>
+                <live-video-player poster="{{ live_poster }}">
+                    <live-video-skin class="block aspect-video">
+                        {# The native <video> plays the stream where Video.js does not run and the browser plays HLS itself. #}
+                        <hlsjs-video autoplay playsinline{% if live_src %} src="{{ live_src }}"{% endif %}>
+                            <video slot="media" controls preload="none" playsinline poster="{{ live_poster }}"{% if live_src %} src="{{ live_src }}"{% endif %} style="width: 100%; height: 100%;"></video>
+                        </hlsjs-video>
+                    </live-video-skin>
+                </live-video-player>
+            </media-i18n>
             {% if tv_channels|length > 1 %}
                 <nav class="flex justify-end bg-white/5 p-0.5 mt-1 rounded-sm gap-0.5">
                     {% for channel in tv_channels %}

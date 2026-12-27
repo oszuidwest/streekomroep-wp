@@ -5,7 +5,8 @@
 
     <article id="post-{{ post.id }}" class="{{ post.class }}">
         <div class="w-full mx-auto lg:max-w-960 lg:pt-12 lg:mb-12">
-            {{ embed }}
+            {# Without a player, for example when Bunny did not answer, the image takes its place. #}
+            {{ embed ?: responsive.featured(post, 'w-full aspect-video object-cover') }}
         </div>
 
         <div class="px-6 md:px-12 max-w-3xl mx-auto mt-6 pb-6">
@@ -16,7 +17,7 @@
             </div>
             <h1 class="text-4xl lg:text-5xl font-black font-round my-2 break-words text-black dark:text-white">{{ post.title }}</h1>
             <time class="text-xs tracking-wide uppercase font-black font-round text-black dark:text-gray-200"
-                  datetime="{{ post.date|date('Y-m-d H:i:s') }}">{{ post.date }}</time>
+                  datetime="{{ post.date('c') }}">{{ post.date }}</time>
             {{ include('partial/byline.twig', {post: post, class: 'mt-6'}) }}
         </div>
 
@@ -27,7 +28,7 @@
 
             {% if posts %}
                 <aside class="mt-8">
-                    <p class="font-black font-round text-sm uppercase text-black dark:text-white">Artikelen bij deze {% if (post.meta('fragment_type') == 'Video') %} video {% else %} audio{% endif %}</p>
+                    <p class="font-black font-round text-sm uppercase text-black dark:text-white">Artikelen bij deze {% if (post.raw_meta('fragment_type') == 'Video') %} video {% else %} audio{% endif %}</p>
                     {% for post in posts %}
                         <a class="flex py-2 hover:bg-gray-50 dark:hover:bg-gray-700" href="{{ post.link }}">
                             <div class="flex-none w-32 relative">

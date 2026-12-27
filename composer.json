@@ -11,26 +11,57 @@
     }
   ],
   "scripts": {
+    "lint": [
+      "phpcs",
+      "twig-cs-fixer lint"
+    ],
+    "lint:fix": [
+      "twig-cs-fixer lint --fix",
+      "phpcbf"
+    ],
+    "quality": [
+      "@lint",
+      "@test"
+    ],
+    "security": "composer audit --locked --no-interaction",
     "test": [
       "@test:templates",
+      "@test:bunny-video-cache",
       "@test:responsive-images",
       "@test:search",
+      "@test:sitemap",
       "@test:article-feed",
+      "@test:feed-last-modified",
       "@test:post-content-sanitizer",
       "@test:video-collection",
-      "@test:radio-gemist",
-      "@test:fm-live"
+      "@test:episode-sync",
+      "@test:imgproxy-format",
+      "@test:fm-live",
+      "@test:videojs-fallback",
+      "@test:dark-mode",
+      "@test:tinymce",
+      "@test:dashboard",
+      "@test:broadcast-schedule",
+      "@test:radio-gemist"
     ],
-    "lint:twig": "twig-cs-fixer lint",
-    "fix:twig": "twig-cs-fixer lint --fix",
     "test:search": "php tests/search-deduplication.php",
+    "test:sitemap": "php tests/sitemap.php",
+    "test:tinymce": "php tests/tinymce.php",
+    "test:dashboard": "php tests/dashboard.php",
+    "test:broadcast-schedule": "php tests/broadcast-schedule.php",
+    "test:radio-gemist": "php tests/radio-gemist.php",
     "test:article-feed": "php tests/article-feed.php",
+    "test:feed-last-modified": "php tests/feed-last-modified.php",
     "test:templates": "php tests/template-escaping.php",
     "test:responsive-images": "php tests/responsive-images.php",
+    "test:bunny-video-cache": "php tests/bunny-video-cache.php",
     "test:post-content-sanitizer": "php tests/post-content-sanitizer.php",
+    "test:episode-sync": "php tests/episode-sync.php",
     "test:video-collection": "php tests/video-collection.php",
-    "test:radio-gemist": "php tests/radio-gemist.php",
-    "test:fm-live": "node --test tests/fm-live-player.mjs"
+    "test:imgproxy-format": "php tests/imgproxy-format.php",
+    "test:fm-live": "node --test tests/fm-live-player.mjs",
+    "test:videojs-fallback": "node --test tests/videojs-fallback.mjs",
+    "test:dark-mode": "node --test tests/dark-mode.mjs"
   },
   "repositories": [
     {
@@ -57,7 +88,7 @@
     "league/commonmark": "^2.4",
     "nesbot/carbon": "^3.11",
     "symfony/yaml": "^8.0",
-    "timber/timber": "~2.5.1",
+    "timber/timber": "~2.6.0",
     "twig/markdown-extra": "^3.7"
   },
   "replace": {
@@ -67,7 +98,7 @@
     "phpcompatibility/php-compatibility": "^10.0@alpha",
     "phpcompatibility/phpcompatibility-paragonie": "^2.0@alpha",
     "phpcompatibility/phpcompatibility-wp": "^3.0@alpha",
-    "roots/wordpress-no-content": "~7.1.0",
+    "roots/wordpress-no-content": "~7.2.0",
     "vincentlanglet/twig-cs-fixer": "^4.0",
     "wp-coding-standards/wpcs": "^3.0"
   },

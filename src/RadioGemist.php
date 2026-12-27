@@ -2,32 +2,24 @@
 
 namespace Streekomroep;
 
-use Carbon\CarbonImmutable;
-use Timber\Timber;
+use Carbon\Carbon;
 
 /** Works out from the schedules which hourly recordings the audio logger should have. */
-final class RadioGemist
+class RadioGemist
 {
     /**
-     * Returns the latest broadcast day of the shows that were on air last, newest first.
+     * Returns the shows that were on air last, each with its latest recorded day, newest first.
      *
-     * @return list<array{show: Post, times: list<CarbonImmutable>}>
+     * @return list<array{show: Post, date: Carbon, times: list<Carbon>}>
      */
     public static function latest(int $limit): array
     {
-        $shows = Timber::get_posts([
-            'post_type' => 'fm',
-            'post_status' => 'publish',
-            // Single show pages hide the recordings behind the password.
-            'has_password' => false,
-            'nopaging' => true,
-        ]);
-
         $broadcasts = [];
-        foreach ($shows as $show) {
-            $times = self::days($show->schedule())->current();
-            if ($times) {
-                $broadcasts[] = ['show' => $show, 'times' => $times];
+        foreach (BroadcastSchedule::radioShows() as $show) {
+            $day = self::days($show->schedule())->current();
+            // The show page hides the recordings behind the password.
+            if ($day && $show->post_password === '') {
+                $broadcasts[] = ['show' => $show] + $day;
             }
         }
 
@@ -37,11 +29,11 @@ final class RadioGemist
     }
 
     /**
-     * Yields the recorded hours of each broadcast day, newest day first and hours in order.
+     * Yields the recorded hours of a show per broadcast day, newest day first and hours in order.
      *
      * @param array $rules Complete rows from Post::schedule().
      *
-     * @return \Generator<int, list<CarbonImmutable>>
+     * @return \Generator<int, array{date: Carbon, times: list<Carbon>}>
      */
     public static function days(array $rules): \Generator
     {
@@ -49,34 +41,27 @@ final class RadioGemist
             return;
         }
 
-        $hour = CarbonImmutable::now('Europe/Amsterdam')->startOfHour()->subHour();
-        $end = $hour->subDays((int) get_field('radio_gemist_retentie', 'option'));
-        $times = [];
+        $hour = Carbon::now('Europe/Amsterdam')->startOfHour()->subHour();
+        $end = $hour->copy()->subDays((int) get_field('radio_gemist_retentie', 'option'));
 
-        // Subtract an absolute hour so DST transitions cannot stall the loop.
-        for (; $hour > $end; $hour = $hour->subUTCHour()) {
-            if ($times && !$hour->isSameDay($times[0])) {
-                yield $times;
-                $times = [];
+        while ($hour > $end) {
+            $date = $hour->copy()->startOfDay();
+            $dayname = BroadcastDay::WEEKDAY_NAMES[$date->dayOfWeekIso];
+            $times = [];
+
+            // Subtract an absolute hour so DST transitions cannot stall the loop.
+            for (; $hour > $end && $hour >= $date; $hour = $hour->copy()->subUTCHour()) {
+                $airs = fn ($rule) => in_array($dayname, $rule['fm_show_dagen'], true)
+                    && $hour->copy()->setTimeFromTimeString($rule['fm_show_starttijd']) <= $hour
+                    && $hour < RadioBroadcast::ruleEnd($hour, $rule['fm_show_eindtijd']);
+                if (array_any($rules, $airs)) {
+                    array_unshift($times, $hour);
+                }
             }
 
-            if (self::airs($rules, $hour)) {
-                array_unshift($times, $hour);
+            if ($times) {
+                yield ['date' => $date, 'times' => $times];
             }
         }
-
-        if ($times) {
-            yield $times;
-        }
-    }
-
-    private static function airs(array $rules, CarbonImmutable $hour): bool
-    {
-        $day = BroadcastDay::WEEKDAY_NAMES[$hour->dayOfWeekIso];
-        $time = $hour->format('H:i:s');
-
-        return array_any($rules, fn ($rule) => in_array($day, $rule['fm_show_dagen'], true)
-            && $rule['fm_show_starttijd'] <= $time
-            && $time < $rule['fm_show_eindtijd']);
     }
 }

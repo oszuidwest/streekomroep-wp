@@ -35,27 +35,11 @@
             "placeholder": ""
         },
         {
-            "key": "field_5fb557f3cf561",
-            "label": "OGG Stream",
-            "name": "radio_webplayer_ogg_stream",
-            "type": "url",
-            "instructions": "",
-            "required": 0,
-            "conditional_logic": 0,
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "default_value": "",
-            "placeholder": ""
-        },
-        {
             "key": "field_5fdcf4f399b6d",
             "label": "HLS Stream",
             "name": "radio_webplayer_hls_stream",
             "type": "url",
-            "instructions": "Voorkeursstream voor de webplayer. Timed ID3 houdt de titel gelijk met de audio; AAC, MP3 en OGG blijven fallbacks.",
+            "instructions": "Voorkeursstream voor de webplayer. Timed ID3 houdt de titel gelijk met de audio; AAC en MP3 blijven fallbacks.",
             "required": 0,
             "conditional_logic": 0,
             "wrapper": {
@@ -84,5 +68,5 @@
     "hide_on_screen": "",
     "active": true,
     "description": "",
-    "modified": 1789945024
+    "modified": 1797530562
 }

@@ -4,8 +4,8 @@ For local development, the project structure and the REST API, see [README.md](R
 
 ## Requirements
 
-- WordPress 7.1+
-- PHP 8.4+
+- WordPress 7.2+
+- PHP 8.4+ with the DOM, Fileinfo and XMLReader extensions
 - [Secure Custom Fields](https://wordpress.org/plugins/secure-custom-fields/) 6.9+ or [Advanced Custom Fields Pro](https://www.advancedcustomfields.com/pro/) 6.8+
 - [Yoast SEO](https://wordpress.org/plugins/wordpress-seo/) 27.7+, with or without [Premium](https://yoast.com/wordpress/plugins/seo/)
 
@@ -45,15 +45,15 @@ Create a page for each template:
 
 ### Settings
 
-The menu has three settings pages for administrators.
+The menu has two settings pages for administrators.
 
 Radio instellingen holds the live streams, frequencies, first day of the week, name for hours without a show, live track titles and the audio logger for listening back. The radio schedule itself comes from the radio shows.
 
-TV instellingen holds the weekly schedule and the Bunny Stream settings. Desking holds the [front page blocks](#front-page) and the placeholder for articles without a region.
+TV instellingen holds the weekly schedule and the Bunny Stream settings.
 
 ### Front page
 
-Create an empty page and choose it as the homepage under Settings > Reading. With "Your latest posts", `/page/2/` repeats the front page. Then add blocks under Desking. Without blocks the front page is empty.
+Create an empty page and choose it as the homepage under Settings > Reading. With "Your latest posts" the front page stays empty. Then open Desking in the menu: it edits that page in the block editor, which offers only the front page blocks below. Only administrators can edit the front page. Without blocks it is empty.
 
 Most blocks need something first:
 
@@ -63,16 +63,15 @@ Most blocks need something first:
 | Artikelen lijst | Articles. Those with the ranking Top story or Achterkant are left out. |
 | Nu op FM/TV | The FM Player and TV Player pages for the links, and both schedules |
 | Fragmenten carrousel | Fragments |
-| FM gemist | The audio logger under Radio instellingen, and radio shows with a schedule |
-| TV gemist | [Bunny Stream](#bunny-stream), and television shows with episodes |
+| TV gemist | [Bunny Stream](#bunny-stream), and television shows with episodes. For the switch to FM: the audio logger under Radio instellingen, and radio shows with a schedule. |
 | Dossiers carrousel | Dossiers with at least two articles or fragments, and their tall image |
 | Dossier | A dossier chosen in the block, with articles and both images |
-
-Meest gelezen has no template and shows nothing.
 
 ### Bunny Stream
 
 Television episodes and video fragments are hosted on [Bunny Stream](https://bunny.net/stream/). Audio fragments link to an MP3 file. Fill in the hostname, library ID and API key of both libraries under TV instellingen, and the ID of the Bunny collection on each television show. WP-Cron looks for new episodes every ten minutes.
+
+Fragments are edited in the Bunny Media panel of the block editor, also when the Classic Editor plugin is active. Editors who may upload files can upload a video there: the browser sends it straight to the fragments library, so use that library's own API key, not the read-only one. Turn on MP4 Fallback in that library, because feeds carry the MP4 file. WP-Cron adds the duration, the featured image and the feed enclosure once Bunny has encoded the video. Pages keep the details of a finished video for a day. After changing a thumbnail or deleting a video in the Bunny dashboard, open the fragment in the editor and save it to show that at once. With a page cache, a new thumbnail reaches the articles with that fragment when their cached page expires. A Bunny link in the text of an article follows within a day.
 
 ### imgproxy
 
@@ -80,7 +79,7 @@ The theme can resize images with [imgproxy](https://imgproxy.net/). Fill in `img
 
 ## Optional plugins
 
-- [Classic Editor](https://wordpress.org/plugins/classic-editor/). On save, the theme limits content without blocks to the HTML in `lib/input_sanitizer.php`. Content with blocks is saved as is.
+- [Classic Editor](https://wordpress.org/plugins/classic-editor/). Fragments still open in the block editor. On save, the theme limits content without blocks to the HTML in `lib/input_sanitizer.php`. Content with blocks is saved as is.
 - [Co-Authors Plus](https://wordpress.org/plugins/co-authors-plus/) adds multi-author bylines and guest-author profiles.
 - [Contact Form 7](https://wordpress.org/plugins/contact-form-7/). The theme styles its forms.
 - [Disable Comments](https://wordpress.org/plugins/disable-comments/). The theme has no comment templates.

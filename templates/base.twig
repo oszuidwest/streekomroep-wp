@@ -75,7 +75,7 @@
             <ul class="flex flex-wrap gap-2 md:w-4/5">
                 {% for item in submenu %}
                     {% set classes = ['block', 'py-1', 'px-2', 'flex-none', 'rounded-sm', 'uppercase', 'text-sm', 'font-round', 'font-bold'] %}
-                    {% if item.current or item.currentItemParent %}
+                    {% if item.current or item.current_item_parent %}
                         {% set classes = classes|merge(['bg-gray-800', 'dark:bg-gray-200', 'dark:text-black ', 'text-white']) %}
                     {% else %}
                         {% set classes = classes|merge(['bg-gray-100 dark:bg-gray-700 dark:text-gray-100 text-gray-900 hover:bg-gray-200 dark:hover:bg-gray-600 transition']) %}

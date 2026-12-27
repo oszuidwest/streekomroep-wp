@@ -12,25 +12,9 @@ class Post extends \Timber\Post
 
     public function region()
     {
-        return $this->resolveRegion();
-    }
-
-    protected function resolveRegion()
-    {
         if ($this->_region === null) {
             $id = yoast_get_primary_term_id('regio', $this->ID);
-            if ($id) {
-                $this->_region = Timber::get_term($id, 'regio');
-                return $this->_region;
-            }
-
-            $regions = $this->terms(['query' => ['taxonomy' => 'regio']]);
-            if (is_array($regions) && count($regions)) {
-                $this->_region = $regions[0];
-                return $this->_region;
-            }
-
-            $this->_region = false;
+            $this->_region = $id ? Timber::get_term($id) : ($this->terms('regio')[0] ?? false);
         }
         return $this->_region;
     }
@@ -47,12 +31,6 @@ class Post extends \Timber\Post
 
     public function topic()
     {
-        if (!$this->_topic) {
-            $topics = $this->terms(['query' => ['taxonomy' => 'dossier']]);
-            if (is_array($topics) && count($topics)) {
-                $this->_topic = $topics[0];
-            }
-        }
-        return $this->_topic;
+        return $this->_topic ??= ($this->terms('dossier')[0] ?? null);
     }
 }

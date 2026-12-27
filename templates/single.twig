@@ -10,7 +10,7 @@
                     {{ include('partial/tag-region.twig', {region: post.region}) }}
                     <h1 class="text-4xl lg:text-5xl font-black font-round break-words text-black dark:text-white">{{ post.title }}</h1>
                     <time class="text-xs tracking-wide uppercase font-black font-round text-black dark:text-gray-200"
-                          datetime="{{ post.date|date('Y-m-d H:i:s') }}">{{ post.date }}</time>
+                          datetime="{{ post.date('c') }}">{{ post.date }}</time>
                 </div>
             </div>
 
@@ -21,15 +21,7 @@
                     </div>
                 {% elseif post.thumbnail %}
                     <div class="w-full mx-auto max-w-960">
-                        {{ responsive.render(
-                            src: post.thumbnail.src,
-                            width: 960,
-                            height: 540,
-                            sizes: '(min-width: 960px) 960px, 100vw',
-                            alt: post.thumbnail.alt|default(post.title),
-                            class: 'w-full',
-                            loading: 'eager',
-                        ) }}
+                        {{ responsive.featured(post) }}
                         {% if post.thumbnail.caption %}
                             <p class="text-sm text-gray-500 dark:text-gray-400 text-center pt-2">{{ post.thumbnail.caption }}</p>
                         {% endif %}

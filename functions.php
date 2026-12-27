@@ -4,7 +4,6 @@
 use Timber\Timber;
 
 const ZW_TV_META_VIDEOS = 'bunny_data';
-const ZW_BUNNY_LIBRARY_TV = -1;
 
 // Composer's platform check would fatal every request, wp-admin included, so bail out first.
 // Keep this file parseable on PHP < 8.4 for this guard to run.
@@ -44,7 +43,6 @@ if (!class_exists('Yoast\WP\SEO\Main')) {
 
 
 add_filter('pre_oembed_result', fn ($default, $url) => \Streekomroep\VideoRenderer::renderFromUrl($url) ?: $default, 10, 2);
-add_filter('acf/update_value/name=fragment_url', 'zw_normalize_bunny_url');
 add_filter('content_save_pre', 'zw_normalize_bunny_url');
 
 function zw_normalize_bunny_url($value)
@@ -135,17 +133,20 @@ function zw_fm_shows_in_broadcast_order(array $shows): array
     return array_column($keyed, 2);
 }
 
-require 'fragment-thumbnail.php';
-
 Timber::$dirname = ['templates'];
 
 require_once 'lib/content_images.php';
 require_once 'lib/input_sanitizer.php';
 require_once 'lib/push_adapter.php';
 require_once 'lib/search.php';
-require_once 'lib/fragment_feed.php';
+require_once 'lib/sitemap.php';
+require_once 'lib/fragment_media.php';
+require_once 'lib/fragment_editor.php';
 require_once 'lib/article_feed.php';
+require_once 'lib/feed_last_modified.php';
 require_once 'lib/tinymce.php';
+require_once 'lib/dashboard.php';
+require_once 'lib/desking.php';
 
 add_filter('timber/post/classmap', function ($base) {
     $custom = [
@@ -208,15 +209,6 @@ add_action('acf/init', function () {
         'icon_url' => 'dashicons-format-video',
         'redirect' => false
     ]);
-
-    acf_add_options_page([
-        'page_title' => 'Desking',
-        'menu_title' => 'Desking',
-        'menu_slug' => 'desking',
-        'capability' => 'manage_options',
-        'icon_url' => 'dashicons-layout',
-        'redirect' => false
-    ]);
 });
 
 function zw_parse_query(WP_Query $query)
@@ -260,12 +252,7 @@ function zw_rest_api_init()
             [
                 'get_callback' => function ($term_arr, $attr, $request, $object_type) use ($acfField) {
                     $term = get_term($term_arr['id'], 'dossier');
-                    $field = get_field($acfField, $term);
-                    if ($field !== null) {
-                        return $field['url'];
-                    }
-
-                    return null;
+                    return get_field($acfField, $term)['url'] ?? null;
                 }
             ]
         );
@@ -276,6 +263,7 @@ function zw_rest_api_init()
         'posts',
         [
             'get_callback' => fn ($post_arr) => array_column(fragment_get_posts($post_arr['id'])->to_array(), 'id'),
+            'schema' => ['context' => ['view', 'embed']],
         ]
     );
 
@@ -283,7 +271,7 @@ function zw_rest_api_init()
         'fragment',
         'fragment_type',
         [
-            'get_callback' => fn ($post_arr) => strtolower((string) get_field('fragment_type', $post_arr['id'])),
+            'get_callback' => fn ($post_arr) => strtolower(get_post_meta($post_arr['id'], 'fragment_type', true)),
         ]
     );
 
@@ -292,6 +280,8 @@ function zw_rest_api_init()
         'sources',
         [
             'get_callback' => fn ($post_arr) => Timber::get_post($post_arr['id'])->getSources(),
+            // Not in edit context, to avoid a redundant Bunny lookup; the panel uses its own route.
+            'schema' => ['context' => ['view', 'embed']],
         ]
     );
 
@@ -565,7 +555,7 @@ function zw_embed($atts, $content, $shortcode_tag)
 }
 
 
-function zw_get_pages_by_template($template)
+function zw_get_pages_by_template(string|array $template)
 {
     return Timber::get_posts([
         'post_type' => 'page',
@@ -580,11 +570,7 @@ function zw_get_pages_by_template($template)
 
 function zw_get_page_by_template($template)
 {
-    foreach (zw_get_pages_by_template($template) as $page) {
-        return $page;
-    }
-
-    return null;
+    return zw_get_pages_by_template($template)[0] ?? null;
 }
 
 // Show the highest fragment IDs first in the ACF selector.
@@ -628,9 +614,33 @@ add_action('acf/save_post', function ($post_id) {
 });
 
 // Invalidate catch-up data when a TV show changes.
-add_action('save_post_tv', function () {
-    \Streekomroep\TvGemistCache::invalidate();
-});
+add_action('save_post_tv', \Streekomroep\TvGemistCache::invalidate(...));
+
+/** Purges the TV and FM guides and players. ZW Cacheman is optional. */
+function zw_purge_schedule_pages(): void
+{
+    if (!has_action('zw_cacheman_purge_post')) {
+        return;
+    }
+
+    foreach (zw_get_pages_by_template(['wp-page-tv-guide.php', 'wp-page-tv-player.php', 'wp-page-fm-guide.php', 'wp-page-fm-player.php']) as $page) {
+        do_action('zw_cacheman_purge_post', $page->ID);
+    }
+}
+
+// ZW Cacheman only purges posts, not settings pages. Purge on shutdown, after any TV schedule cache reset.
+add_action('acf/options_page/save', function ($post_id, $menu_slug) {
+    if (in_array($menu_slug, ['tv-instellingen', 'radio-instellingen'], true)) {
+        add_action('shutdown', 'zw_purge_schedule_pages', 20);
+    }
+}, 10, 2);
+
+// Guides and players show data of published shows.
+add_action('wp_after_insert_post', function (int $post_id, WP_Post $post, bool $update, ?WP_Post $post_before) {
+    if (in_array($post->post_type, ['tv', 'fm'], true) && in_array('publish', [$post->post_status, $post_before?->post_status], true)) {
+        zw_purge_schedule_pages();
+    }
+}, 10, 4);
 
 // ACF stores tv_week subfields as separate options.
 foreach (['added_option', 'updated_option', 'deleted_option'] as $zw_option_hook) {
@@ -645,39 +655,46 @@ foreach (['added_option', 'updated_option', 'deleted_option'] as $zw_option_hook
 add_action('zw_10mins', 'zw_project_cron');
 function zw_project_cron()
 {
-    $shows = Timber::get_posts([
-        'post_type' => 'tv',
-        'ignore_sticky_posts' => true,
-        'nopaging' => true,
-    ]);
-
-    $credentials = \Streekomroep\BunnyClient::getCredentials(ZW_BUNNY_LIBRARY_TV);
+    $credentials = \Streekomroep\BunnyClient::getCredentials('tv');
     if (!$credentials) {
         return;
     }
 
     $client = new \Streekomroep\BunnyClient($credentials);
 
-    $changed = false;
-    foreach ($shows as $show) {
-        $collectionId = $show->meta('tv_show_gemist_locatie');
-        if (empty($collectionId)) {
-            $changed = update_post_meta($show->ID, ZW_TV_META_VIDEOS, []) !== false || $changed;
+    try {
+        [$episodes, $complete] = $client->fetchEpisodes();
+    } catch (Exception | TypeError $e) {
+        error_log($e);
+        return;
+    }
+
+    if (!$complete) {
+        error_log('Incomplete Bunny listing. Skipping shows that would lose episodes.');
+    }
+
+    foreach (get_posts(['post_type' => 'tv', 'numberposts' => -1, 'update_post_term_cache' => false]) as $show) {
+        $meta = get_post_meta($show->ID);
+        // Pasted collection IDs can end in &orderBy=date#noscroll.
+        $collectionId = preg_replace('/[^0-9a-f-].*/', '', strtolower(trim($meta['tv_show_gemist_locatie'][0] ?? '')));
+        $videos = $episodes[$collectionId] ?? [];
+        // Without a key, WordPress returns the serialized row. update_post_meta compares objects by identity.
+        if (serialize($videos) === ($meta[ZW_TV_META_VIDEOS][0] ?? null)) {
             continue;
         }
 
-        try {
-            $videos = $client->fetchCollection($collectionId);
-            \Streekomroep\VideoCollection::preprocess($videos);
-            $changed = update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false || $changed;
-        } catch (Exception $e) {
-            error_log($e);
+        if (!$complete && $collectionId !== '') {
+            $old = (array) get_post_meta($show->ID, ZW_TV_META_VIDEOS, true);
+            if (array_diff(array_column($old, 'guid'), array_column($videos, 'guid'))) {
+                continue;
+            }
         }
-    }
 
-    // Invalidate only when the sync changes stored video data.
-    if ($changed) {
-        \Streekomroep\TvGemistCache::invalidate();
+        // Only a change resets the catch-up data and purges the show page, front page and TV archive. ZW Cacheman is optional.
+        if (update_post_meta($show->ID, ZW_TV_META_VIDEOS, $videos) !== false) {
+            \Streekomroep\TvGemistCache::invalidate();
+            do_action('zw_cacheman_purge_post', $show->ID);
+        }
     }
 }
 
@@ -693,13 +710,9 @@ function fragment_get_posts($fragmentID)
     return Timber::get_posts([
         'post_type' => 'post',
         'ignore_sticky_posts' => true,
-        'meta_query' => [
-            [
-                'key' => 'post_gekoppeld_fragment',
-                'value' => '"' . $fragmentID . '"', // Match a complete ID in the serialized ACF value.
-                'compare' => 'LIKE'
-            ]
-        ]
+        'meta_key' => 'post_gekoppeld_fragment',
+        'meta_value' => '"' . $fragmentID . '"', // Match a complete ID in the serialized ACF value.
+        'meta_compare' => 'LIKE',
     ]);
 }
 
@@ -707,7 +720,7 @@ function zw_seo_article_add_region($data, $context)
 {
     /** @var WP_Term[] $terms */
     $terms = wp_get_post_terms($context->post->ID, 'regio');
-    if (is_string($data['articleSection'])) {
+    if (is_string($data['articleSection'] ?? null)) {
         $data['articleSection'] = [$data['articleSection']];
     }
     foreach ($terms as $term) {
@@ -721,6 +734,9 @@ function zw_seo_article_add_region($data, $context)
 add_filter('big_image_size_threshold', '__return_false');
 // Let CSS control caption width.
 add_filter('img_caption_shortcode_width', '__return_false');
+
+// Turn off the /random/ redirect to a random post (WordPress 7.2+).
+add_filter('wp_enable_random_content_redirect', '__return_false');
 
 add_action('admin_init', 'zw_register_imgproxy_media_settings');
 
@@ -902,6 +918,14 @@ function zw_enqueue_theme_assets()
 
 add_action('wp_enqueue_scripts', 'zw_enqueue_theme_assets');
 
+/** Prints the dark mode script inline and before the stylesheet, so it never waits for a download. */
+function zw_print_dark_mode_script()
+{
+    wp_print_inline_script_tag(file_get_contents(get_theme_file_path('static/dark-mode.js')));
+}
+
+add_action('wp_head', 'zw_print_dark_mode_script', 1);
+
 /**
  * Tables are styled as prose (assets/style.css). Core's table CSS adds cell borders,
  * stripes and colour rules on top, so don't load it. This only works on the front end:
@@ -959,55 +983,30 @@ function zw_enqueue_fm_live_assets()
 add_action('wp_enqueue_scripts', 'zw_enqueue_fm_live_assets', 21);
 
 /**
- * Marks the request for VideoJS.
- *
- * Late calls enqueue immediately because wp_enqueue_scripts already ran.
+ * Enqueues a Video.js player: 'video' (Bunny, with hls.js), 'live-video' or 'audio'.
  */
-function zw_require_videojs()
+function zw_require_videojs(string $player = 'video')
 {
-    $GLOBALS['zw_requires_videojs'] = true;
-
-    if (did_action('wp_enqueue_scripts')) {
-        zw_enqueue_videojs_assets();
+    // `npm run build` bundles assets/videojs into dist/videojs; Video.js's global.css is part of style.css.
+    wp_enqueue_script_module('zw-videojs-' . $player, get_theme_file_uri('dist/videojs/' . $player . '.js'), [], wp_get_theme()->get('Version'));
+    // 'video' contains the audio player. Loading both would let a working audio module
+    // define the player while a failed video module leaves its native controls hidden.
+    if (in_array('zw-videojs-video', wp_script_modules()->get_queue(), true)) {
+        wp_dequeue_script_module('zw-videojs-audio');
     }
-}
-
-function zw_enqueue_videojs_assets()
-{
-    static $videojs_enqueued = false;
-
-    if ($videojs_enqueued) {
-        return;
+    // Inline and classic, so it runs in the head before the players are parsed.
+    if (wp_register_script('zw-videojs-fallback', false)) {
+        wp_add_inline_script('zw-videojs-fallback', file_get_contents(get_theme_file_path('static/videojs-fallback.js')));
     }
-
-    $videojs_enqueued = true;
-    $videojs_version = '8.24.1';
-    $videojs_base_url = 'https://cdnjs.cloudflare.com/ajax/libs/video.js/' . $videojs_version;
-
-    // TODO: Defer the render-blocking Video.js stylesheet.
-    wp_enqueue_style('video.js', $videojs_base_url . '/video-js.min.css', [], $videojs_version);
-    wp_enqueue_script('video.js', $videojs_base_url . '/video.min.js', [], $videojs_version, ['strategy' => 'defer']);
-    wp_enqueue_script('video.js.nl', $videojs_base_url . '/lang/nl.min.js', ['video.js'], $videojs_version, ['strategy' => 'defer']);
-    wp_enqueue_script(
-        'zw-videojs-init',
-        get_theme_file_uri('static/videojs-init.js'),
-        ['video.js', 'video.js.nl'],
-        wp_get_theme()->get('Version'),
-        true
-    );
+    wp_enqueue_script('zw-videojs-fallback');
 }
 
 function zw_maybe_enqueue_videojs()
 {
     $post = get_post();
 
-    if (!empty($GLOBALS['zw_requires_videojs'])) {
-        zw_enqueue_videojs_assets();
-        return;
-    }
-
     if (is_singular() && $post instanceof WP_Post && zw_post_content_contains_videojs_embed($post)) {
-        zw_enqueue_videojs_assets();
+        zw_require_videojs();
     }
 }
 
@@ -1079,7 +1078,8 @@ function zw_imgproxy($src, $width, $height)
 
     $settings = zw_imgproxy_settings();
     if (in_array('', $settings, true)) {
-        return \Timber\ImageHelper::resize($src, $width, $height);
+        // External images (Bunny) load directly; Timber would download a copy into uploads.
+        return \Timber\URLHelper::is_external_content($src) ? $src : \Timber\ImageHelper::resize($src, $width, $height);
     }
 
     ['key' => $key, 'salt' => $salt, 'host' => $host] = $settings;
@@ -1087,7 +1087,7 @@ function zw_imgproxy($src, $width, $height)
     $resize = 'fill';
     $gravity = 'ce'; // Imgproxy center gravity.
     $enlarge = 1;
-    $extension = 'jpeg';
+    $extension = \Streekomroep\Imgproxy::outputExtension($src);
 
     $width = (int)round($width);
     $height = (int)round($height);

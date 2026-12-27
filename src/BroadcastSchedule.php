@@ -104,17 +104,8 @@ class BroadcastSchedule
             }
         }
 
-        // Request published posts explicitly because the payload is cached
-        // publicly and must not include private shows visible to an editor.
-        $shows = Timber::get_posts([
-            'post_type' => 'fm',
-            'post_status' => 'publish',
-            'posts_per_page' => -1,
-            'ignore_sticky_posts' => true,
-        ]);
-
         $showRules = [];
-        foreach ($shows as $show) {
+        foreach (self::radioShows() as $show) {
             $rules = $show->schedule();
             if ($rules) {
                 $showRules[] = [$show, $rules];
@@ -137,7 +128,7 @@ class BroadcastSchedule
                     }
 
                     $start = new Carbon($day->date)->setTimeFromTimeString($rule['fm_show_starttijd']);
-                    $end = new Carbon($day->date)->setTimeFromTimeString($rule['fm_show_eindtijd']);
+                    $end = RadioBroadcast::ruleEnd(new Carbon($day->date), $rule['fm_show_eindtijd']);
                     $day->addRadio(new RadioBroadcast($show, $start, $end));
                 }
             }
@@ -148,13 +139,14 @@ class BroadcastSchedule
             $time = new Carbon($day->date)->setTime(0, 0, 0);
             $newBroadcasts = [];
             foreach ($day->radio as $broadcast) {
-                if ($broadcast->start != $time) {
+                if ($broadcast->start > $time) {
                     $newBroadcasts[] = new RadioBroadcast($fillerTitle, $time, $broadcast->start);
                 }
-                $time = $broadcast->end;
+                // Keep the latest time reached: rules can overlap, and a rule past midnight has its end before its start.
+                $time = max($time, $broadcast->start, $broadcast->end);
             }
 
-            if (!$time->isEndOfDay()) {
+            if ($time->isSameDay($day->date) && !$time->isEndOfDay()) {
                 $newBroadcasts[] = new RadioBroadcast($fillerTitle, $time, $time->copy()->endOfDay());
             }
 
@@ -179,6 +171,19 @@ class BroadcastSchedule
         }
 
         $this->days = array_slice($this->days, 0, 7);
+    }
+
+    /** Returns the published radio shows. WordPress answers the same query from its cache the second time. */
+    public static function radioShows(): iterable
+    {
+        // Request published posts explicitly because the payload is cached
+        // publicly and must not include private shows visible to an editor.
+        return Timber::get_posts([
+            'post_type' => 'fm',
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'ignore_sticky_posts' => true,
+        ]);
     }
 
     /**

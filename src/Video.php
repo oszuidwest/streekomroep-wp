@@ -8,12 +8,10 @@ use Exception;
 class Video
 {
     public const int STATUS_FINISHED = 4;
+    public const int STATUS_ERROR = 5;
+    public const int STATUS_UPLOAD_FAILED = 6;
     private ?DateTimeImmutable $broadcastDate = null;
 
-    /**
-     * Expects preprocessed _broadcastDate and _description properties.
-     * Use VideoCollection::preprocessOne() before constructing.
-     */
     public function __construct(private readonly BunnyCredentials $credentials, private readonly object $data)
     {
         if (isset($this->data->_broadcastDate)) {
@@ -60,6 +58,11 @@ class Video
         return $this->data->status === self::STATUS_FINISHED;
     }
 
+    public function hasFailed(): bool
+    {
+        return in_array($this->data->status, [self::STATUS_ERROR, self::STATUS_UPLOAD_FAILED], true);
+    }
+
     public function getBroadcastDate()
     {
         return $this->broadcastDate;
@@ -72,7 +75,7 @@ class Video
 
     public function getDuration()
     {
-        return $this->data->length;
+        return $this->data->length ?? 0;
     }
 
     public function getSources(): array
