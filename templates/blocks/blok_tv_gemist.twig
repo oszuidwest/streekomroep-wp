@@ -24,7 +24,7 @@
 {% set has_switch = has_tv and has_fm %}
 
 {% if has_tv or has_fm %}
-    <div class="group/gemist bg-gray-800 text-white dark:border-t dark:border-gray-700/50">
+    <div class="group/gemist bg-gray-800 text-white dark:border-t dark:border-gray-700/50 [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-4 [&_a]:focus-visible:outline-blauw">
         <div class="w-full mx-auto max-w-960 py-4 px-4">
             {% if block.heading or has_switch %}
                 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-4">
@@ -55,7 +55,7 @@
                     <div class="grid sm:grid-cols-2 gap-x-4 gap-y-5">
                         {% for item in block.videos %}
                             <a href="{{ item.show.link }}?v={{ item.video.id }}"
-                               class="group grid sm:block md:grid grid-cols-2 gap-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blauw">
+                               class="group grid sm:block md:grid grid-cols-2 gap-4">
                                 <div class="relative self-start overflow-hidden rounded-sm bg-gray-900">
                                     {{ responsive.render(
                                         src: item.video.thumbnail,
@@ -81,7 +81,7 @@
 
             {% if has_fm %}
                 {# Closed with display: none, so the browser leaves the lazy photos alone until the panel opens. #}
-                <div class="{{ has_tv ? 'hidden group-has-[[value=fm]:checked]/gemist:block' }} [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-4 [&_a]:focus-visible:outline-blauw">
+                <div class="{{ has_tv ? 'hidden group-has-[[value=fm]:checked]/gemist:block' }}">
                     <ul class="grid sm:grid-cols-2 gap-x-4 gap-y-5">
                         {% for broadcast in block.broadcasts %}
                             <li class="group relative grid sm:block md:grid grid-cols-2 gap-4">
