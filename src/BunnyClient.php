@@ -130,19 +130,17 @@ class BunnyClient
         return ($collection ?? json_decode(wp_remote_retrieve_body($this->request($url, ['name' => $name]))))->guid ?? null;
     }
 
-    public function fetchCollection(string $collectionId): array
+    /** Returns the episodes per collection, and whether the list can be trusted: it matches Bunny's total and is not empty. */
+    public function fetchEpisodes(): array
     {
-        $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos';
-        $query = [
-            'itemsPerPage' => 100,
-            'collection' => $collectionId,
-        ];
-
-        $page = 1;
-        $data = [];
-        while (true) {
-            $query['page'] = $page;
-            $response = $this->request($url . '?' . build_query($query));
+        $url = 'https://video.bunnycdn.com/library/' . $this->credentials->libraryId . '/videos?itemsPerPage=1000&page=';
+        $page = 0;
+        $episodes = [];
+        $seen = [];
+        $totals = [];
+        // A wrong total can truncate the list or keep it going forever. Stop at the first short page.
+        do {
+            $response = $this->request($url . ++$page, timeout: 10);
             if ($response instanceof WP_Error) {
                 throw new Exception($response->get_error_message());
             }
@@ -151,25 +149,26 @@ class BunnyClient
                 throw new Exception('Error while fetching bunny data: ' . $response['body']);
             }
 
-            try {
-                $body = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
-            } catch (\JsonException $exception) {
-                throw new Exception('Invalid JSON returned by the Bunny API', previous: $exception);
-            }
-
-            if (!is_object($body) || !isset($body->items, $body->totalItems) || !is_array($body->items)) {
+            $body = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
+            $pageSize = filter_var($body->itemsPerPage ?? null, FILTER_VALIDATE_INT);
+            if (!is_array($body->items ?? null) || $pageSize < 1 || count($body->items) > $pageSize) {
                 throw new Exception('Invalid data returned by the Bunny API');
             }
 
-            array_push($data, ...$body->items);
-            if (count($data) >= $body->totalItems) {
-                break;
+            $totals[] = filter_var($body->totalItems ?? null, FILTER_VALIDATE_INT);
+            foreach ($body->items as $video) {
+                if (!is_string($video->guid ?? null) || isset($seen[$video->guid])) {
+                    throw new Exception('Missing or repeated Bunny video ID');
+                }
+                $seen[$video->guid] = true;
+                if (!empty($video->collectionId)) {
+                    $episodes[$video->collectionId][] = VideoCollection::prepareForStorage($video);
+                }
             }
+        } while (count($body->items) === $pageSize);
 
-            $page++;
-        }
-
-        return $data;
+        $complete = $episodes && array_all($totals, fn ($total) => $total === count($seen));
+        return [$episodes, $complete];
     }
 
     private function request(string $url, ?array $json = null, int $timeout = 30): array|WP_Error

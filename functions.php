@@ -655,12 +655,6 @@ foreach (['added_option', 'updated_option', 'deleted_option'] as $zw_option_hook
 add_action('zw_10mins', 'zw_project_cron');
 function zw_project_cron()
 {
-    $shows = Timber::get_posts([
-        'post_type' => 'tv',
-        'ignore_sticky_posts' => true,
-        'nopaging' => true,
-    ]);
-
     $credentials = \Streekomroep\BunnyClient::getCredentials('tv');
     if (!$credentials) {
         return;
@@ -668,13 +662,32 @@ function zw_project_cron()
 
     $client = new \Streekomroep\BunnyClient($credentials);
 
-    foreach ($shows as $show) {
-        $collectionId = $show->meta('tv_show_gemist_locatie');
-        try {
-            $videos = empty($collectionId) ? [] : array_map(\Streekomroep\VideoCollection::prepareForStorage(...), $client->fetchCollection($collectionId));
-        } catch (Exception $e) {
-            error_log($e);
+    try {
+        [$episodes, $complete] = $client->fetchEpisodes();
+    } catch (Exception | TypeError $e) {
+        error_log($e);
+        return;
+    }
+
+    if (!$complete) {
+        error_log('Incomplete Bunny listing. Skipping shows that would lose episodes.');
+    }
+
+    foreach (get_posts(['post_type' => 'tv', 'numberposts' => -1, 'update_post_term_cache' => false]) as $show) {
+        $meta = get_post_meta($show->ID);
+        // Pasted collection IDs can end in &orderBy=date#noscroll.
+        $collectionId = preg_replace('/[^0-9a-f-].*/', '', strtolower(trim($meta['tv_show_gemist_locatie'][0] ?? '')));
+        $videos = $episodes[$collectionId] ?? [];
+        // Without a key, WordPress returns the serialized row. update_post_meta compares objects by identity.
+        if (serialize($videos) === ($meta[ZW_TV_META_VIDEOS][0] ?? null)) {
             continue;
+        }
+
+        if (!$complete && $collectionId !== '') {
+            $old = (array) get_post_meta($show->ID, ZW_TV_META_VIDEOS, true);
+            if (array_diff(array_column($old, 'guid'), array_column($videos, 'guid'))) {
+                continue;
+            }
         }
 
         // Only a change resets the catch-up data and purges the show page, front page and TV archive. ZW Cacheman is optional.
