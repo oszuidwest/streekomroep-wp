@@ -139,9 +139,11 @@ require_once 'lib/content_images.php';
 require_once 'lib/input_sanitizer.php';
 require_once 'lib/push_adapter.php';
 require_once 'lib/search.php';
+require_once 'lib/sitemap.php';
 require_once 'lib/fragment_media.php';
 require_once 'lib/fragment_editor.php';
 require_once 'lib/article_feed.php';
+require_once 'lib/feed_last_modified.php';
 require_once 'lib/tinymce.php';
 require_once 'lib/dashboard.php';
 require_once 'lib/desking.php';
@@ -902,6 +904,14 @@ function zw_enqueue_theme_assets()
 }
 
 add_action('wp_enqueue_scripts', 'zw_enqueue_theme_assets');
+
+/** Prints the dark mode script inline and before the stylesheet, so it never waits for a download. */
+function zw_print_dark_mode_script()
+{
+    wp_print_inline_script_tag(file_get_contents(get_theme_file_path('static/dark-mode.js')));
+}
+
+add_action('wp_head', 'zw_print_dark_mode_script', 1);
 
 /**
  * Tables are styled as prose (assets/style.css). Core's table CSS adds cell borders,

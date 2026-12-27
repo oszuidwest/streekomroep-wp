@@ -1,4 +1,11 @@
 @import "tailwindcss";
+/* `npm run build:fonts` copies the font files to dist/files, where these stylesheets look
+   for them. 600 is bold text in a quote. */
+@import "@fontsource/nunito/400.css";
+@import "@fontsource/nunito/600.css";
+@import "@fontsource/nunito/700.css";
+@import "@fontsource/nunito/800.css";
+@import "@fontsource/nunito/900.css";
 @import "@videojs/cdn/global.css";
 @import "./collapsible-icons.css";
 
