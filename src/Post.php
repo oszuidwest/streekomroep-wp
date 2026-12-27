@@ -2,6 +2,7 @@
 
 namespace Streekomroep;
 
+use Carbon\Carbon;
 use Timber\Timber;
 
 class Post extends \Timber\Post
@@ -27,6 +28,49 @@ class Post extends \Timber\Post
     public function schedule(): array
     {
         return $this->_schedule ??= \zw_fm_schedule_rows($this->meta('fm_show_programmatie'));
+    }
+
+    /**
+     * Returns the hours the audio logger should have of this show, newest day first and hours in order.
+     *
+     * @return list<array{date: Carbon, times: list<Carbon>}>
+     */
+    public function recordings(): array
+    {
+        if (!get_field('radio_gemist_actief', 'option')) {
+            return [];
+        }
+
+        $retention = (int) get_field('radio_gemist_retentie', 'option');
+        $last = Carbon::now('Europe/Amsterdam')->startOfHour()->subHour();
+        $end = $last->copy()->subDays($retention);
+
+        $days = [];
+        foreach (range(0, $retention) as $age) {
+            $date = $last->copy()->startOfDay()->subDays($age);
+            $times = [];
+            foreach ($this->schedule() as $rule) {
+                if (!in_array(BroadcastDay::WEEKDAY_NAMES[$date->dayOfWeekIso], $rule['fm_show_dagen'], true)) {
+                    continue;
+                }
+
+                $hour = $date->copy()->setTimeFromTimeString($rule['fm_show_starttijd'])->ceilHour();
+                $ruleEnd = RadioBroadcast::ruleEnd($date, $rule['fm_show_eindtijd']);
+                // Add an absolute hour, so the hour that repeats in autumn counts twice.
+                for (; $hour < $ruleEnd; $hour = $hour->copy()->addUTCHour()) {
+                    if ($hour > $end && $hour <= $last) {
+                        $times[$hour->timestamp] = $hour;
+                    }
+                }
+            }
+
+            if ($times) {
+                ksort($times);
+                $days[] = ['date' => $date, 'times' => array_values($times)];
+            }
+        }
+
+        return $days;
     }
 
     public function topic()

@@ -29,7 +29,7 @@ const SKETCHES = {
 		'',
 		[ 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3', count, 'flex gap-2 sm:flex-col', 'aspect-[4/3] w-1/3 flex-none sm:w-auto', 3 ],
 	],
-	'streekomroep/tv-gemist': ( count ) => [
+	'streekomroep/gemist': ( count ) => [
 		BAND,
 		[ 'grid gap-4 sm:grid-cols-2', count, 'grid grid-cols-2 items-center gap-4 sm:block md:grid', 'aspect-[330/168]', 2 ],
 		[ 'mt-4 flex flex-wrap gap-2', 5, 'h-5 w-18' ],

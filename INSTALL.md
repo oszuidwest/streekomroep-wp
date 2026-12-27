@@ -63,7 +63,7 @@ Most blocks need something first:
 | Artikelen lijst | Articles. Those with the ranking Top story or Achterkant are left out. |
 | Nu op FM/TV | The FM Player and TV Player pages for the links, and both schedules |
 | Fragmenten carrousel | Fragments |
-| TV gemist | [Bunny Stream](#bunny-stream), and television shows with episodes. For the switch to FM: the audio logger under Radio instellingen, and radio shows with a schedule. |
+| Uitzending gemist | [Bunny Stream](#bunny-stream), and television shows with episodes. For the switch to FM: the audio logger under Radio instellingen, and radio shows with a schedule. |
 | Dossiers carrousel | Dossiers with at least two articles or fragments, and their tall image |
 | Dossier | A dossier chosen in the block, with articles and both images |
 

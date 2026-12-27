@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Tests FM schedule slots for overlapping rules and a show that ends at midnight.
+ * Tests FM schedule slots for overlapping rules and a show that ends at midnight, and which recorded hours are offered.
  *
  * Run with: composer test:broadcast-schedule
  */
@@ -11,7 +11,18 @@ namespace Timber {
     {
         public static function get_posts(array $args): array
         {
-            return $GLOBALS['shows'];
+            return $args['post_status'] === 'publish' ? $GLOBALS['shows'] : [];
+        }
+    }
+}
+
+namespace Streekomroep {
+    // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses
+    class TvGemistCache
+    {
+        public static function getBlock(): array
+        {
+            return [];
         }
     }
 }
@@ -19,8 +30,10 @@ namespace Timber {
 namespace {
     require __DIR__ . '/../vendor/autoload.php';
 
+    use Carbon\Carbon;
     use Streekomroep\BroadcastDay;
     use Streekomroep\BroadcastSchedule;
+    use Streekomroep\Post;
 
     function wp_timezone(): DateTimeZone
     {
@@ -32,25 +45,34 @@ namespace {
         return [];
     }
 
-    function get_field(string $name, string $post_id): string
+    function get_field(string $name, string $post_id): mixed
     {
-        return 'Non-stop';
+        return $GLOBALS['settings'][$name];
     }
 
-    $show = new class {
-        public $post_title = 'Laat';
+    function zw_render_desking_block(string $template, array $block): void
+    {
+        $GLOBALS['block'] = $block;
+    }
+
+    $rule = fn (array $days, string $start, string $end): array => ['fm_show_dagen' => $days, 'fm_show_starttijd' => $start . ':00', 'fm_show_eindtijd' => $end . ':00'];
+    $show = fn (string $title, array ...$rules) => new class ($title, $rules) extends Post {
+        public $post_password = '';
+
+        public function __construct(public $post_title, private array $rules)
+        {
+        }
 
         public function schedule(): array
         {
-            $days = BroadcastDay::WEEKDAY_NAMES;
-            return [
-                ['fm_show_dagen' => $days, 'fm_show_starttijd' => '07:00:00', 'fm_show_eindtijd' => '09:00:00'],
-                ['fm_show_dagen' => $days, 'fm_show_starttijd' => '07:00:00', 'fm_show_eindtijd' => '09:00:00'],
-                ['fm_show_dagen' => $days, 'fm_show_starttijd' => '22:00:00', 'fm_show_eindtijd' => '00:00:00'],
-            ];
+            return $this->rules;
         }
     };
-    $shows = [$show];
+    $failures = [];
+
+    $settings = ['radio_geen_programma_naam' => 'Non-stop'];
+    $daily = $rule(BroadcastDay::WEEKDAY_NAMES, '07:00', '09:00');
+    $shows = [$show('Laat', $daily, $daily, $rule(BroadcastDay::WEEKDAY_NAMES, '22:00', '00:00'))];
 
     $day = new BroadcastSchedule()->getToday();
     $slots = array_map(
@@ -68,7 +90,53 @@ namespace {
         'Laat 22:00-00:00 ' . $tomorrow,
     ];
     if ($slots !== $expected) {
-        fprintf(STDERR, "Expected %s, got %s\n", json_encode($expected), json_encode($slots));
+        $failures[] = sprintf('slots: expected %s, got %s', json_encode($expected), json_encode($slots));
+    }
+
+    $weekdays = [$rule(['maandag'], '08:00', '10:00'), $rule(['maandag', 'dinsdag'], '07:00', '09:00')];
+    $late = [$rule(['maandag'], '21:30', '00:00')];
+    $sunday = [$rule(['zondag'], '01:00', '04:00')];
+
+    // Each case holds the time, whether recordings are on, the schedule and the expected days and hours.
+    $cases = [
+        'newest day first, hours in order and once, without the running hour or hours past the retention' => ['2026-11-24 08:30', true, $weekdays, [['24 07:00'], ['23 07:00', '23 08:00', '23 09:00'], ['17 08:00']]],
+        'a show that starts at half past and ends at midnight' => ['2026-11-24 00:00', true, $late, [['23 22:00', '23 23:00']]],
+        'recordings turned off' => ['2026-11-24 12:00', false, $weekdays, []],
+        'the hour that is skipped in spring' => ['2026-03-29 06:00', true, $sunday, [['29 01:00', '29 03:00']]],
+        'the hour that repeats in autumn' => ['2026-10-25 06:00', true, $sunday, [['25 01:00', '25 02:00', '25 02:00', '25 03:00']]],
+    ];
+    foreach ($cases as $name => [$now, $active, $rules, $expected]) {
+        Carbon::setTestNow(Carbon::parse($now, 'Europe/Amsterdam'));
+        $settings = ['radio_gemist_actief' => $active, 'radio_gemist_retentie' => 7];
+
+        $days = array_map(fn ($day) => array_map(fn ($time) => $time->format('d H:i'), $day['times']), $show('', ...$rules)->recordings());
+        if ($days !== $expected) {
+            $failures[] = sprintf('%s: expected %s, got %s', $name, json_encode($expected), json_encode($days));
+        }
+    }
+
+    $secret = $show('Geheim', ...$late);
+    $secret->post_password = 'x';
+
+    // Laat ended last and Middag was on air on both days. Straks was not on air within the retention.
+    Carbon::setTestNow(Carbon::parse('2026-11-24 00:30', 'Europe/Amsterdam'));
+    $settings = ['radio_gemist_actief' => true, 'radio_gemist_retentie' => 2];
+    $shows = [
+        $show('Ochtend', $rule(['maandag'], '07:00', '09:00')),
+        $secret,
+        $show('Straks', $rule(['dinsdag'], '07:00', '09:00')),
+        $show('Laat', $rule(['maandag'], '06:00', '07:00'), ...$late),
+        $show('Middag', $rule(['zondag', 'maandag'], '12:00', '14:00')),
+    ];
+    $attributes = ['heading' => '', 'count' => 2, 'dedupe' => true];
+    require __DIR__ . '/../assets/blocks/gemist/render.php';
+    $titles = array_map(fn ($key) => array_map(fn ($broadcast) => $broadcast['show']->post_title, $block[$key]), ['broadcasts', 'radio_shows']);
+    if ($titles !== [['Laat', 'Middag'], ['Ochtend']]) {
+        $failures[] = 'latest shows: got ' . json_encode($titles);
+    }
+
+    if ($failures) {
+        fwrite(STDERR, implode(PHP_EOL, $failures) . PHP_EOL);
         exit(1);
     }
 

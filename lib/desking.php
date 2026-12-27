@@ -50,8 +50,8 @@ function zw_desking_block_settings(): array
             'title' => 'Top stories',
             'description' => 'De drie artikelen met de ranking Top story.',
         ],
-        'streekomroep/tv-gemist' => [
-            'title' => 'TV gemist',
+        'streekomroep/gemist' => [
+            'title' => 'Uitzending gemist',
             'description' => 'De nieuwste uitzendingen van Zuidwest TV, met een schakelaar naar Zuidwest FM als daar opnamen van zijn.',
             'attributes' => [
                 'heading' => $heading,

@@ -10,7 +10,6 @@
 
 use Streekomroep\BroadcastDay;
 use Streekomroep\Fragment;
-use Streekomroep\RadioGemist;
 use Streekomroep\VideoRenderer;
 
 $context = Timber::context();
@@ -133,7 +132,7 @@ if ($timber_post->post_type == 'fm') {
     $show = $timber_post;
     $published = $show->post_status === 'publish';
     $rules = $show->schedule();
-    $recordingDays = $published ? iterator_to_array(RadioGemist::days($rules)) : [];
+    $recordingDays = $published ? $show->recordings() : [];
 
     // Prefer whole weeks in the listener-facing retention copy.
     $retentionLabel = null;
