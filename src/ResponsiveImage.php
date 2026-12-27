@@ -5,38 +5,20 @@ namespace Streekomroep;
 final class ResponsiveImage
 {
     /**
-     * Builds imgproxy candidates around the supplied 1x slot.
-     *
-     * @param \Timber\ImageInterface|string|null $src Image source accepted by zw_imgproxy().
-     * @param int                                $width Largest 1x slot width.
-     * @param int                                $height Height at that width.
-     */
-    public static function srcset($src, int $width, int $height): string
-    {
-        $widths = [
-            max(192, (int) round($width / 2)),
-            $width,
-            $width * 2,
-        ];
-
-        return self::srcsetForWidths($src, $widths, $width, $height);
-    }
-
-    /**
      * Builds imgproxy candidates at explicit widths and an aspect ratio.
      *
      * @param \Timber\ImageInterface|string|null $src Image source accepted by zw_imgproxy().
-     * @param int[]                              $widths Candidate widths.
+     * @param int[]|null                         $widths Candidate widths. Without them: half (at least 192), one and two times the width.
      * @param int                                $width Source width for the aspect ratio.
      * @param int                                $height Source height for the aspect ratio.
      */
-    public static function srcsetForWidths($src, array $widths, int $width, int $height): string
+    public static function srcsetForWidths($src, ?array $widths, int $width, int $height): string
     {
         if ($width <= 0 || $height <= 0) {
             return '';
         }
 
-        $widths = array_unique($widths);
+        $widths = array_unique($widths ?: [max(192, (int) round($width / 2)), $width, $width * 2]);
         sort($widths);
 
         $srcset = [];

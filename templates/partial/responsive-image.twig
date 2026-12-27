@@ -3,7 +3,7 @@
     {% set width = width|round %}
     {% set height = height|round %}
     {% if src and width > 0 and height > 0 %}
-        {% set srcset = widths ? responsive_image_srcset_widths(src, widths, width, height) : responsive_image_srcset(src, width, height) %}
+        {% set srcset = responsive_image_srcset_widths(src, widths, width, height) %}
         <img class="{{ class|e('html_attr') }}"
              src="{{ src|imgproxy(width, height)|e('html_attr') }}"
              srcset="{{ srcset|e('html_attr') }}"
