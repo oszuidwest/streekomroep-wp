@@ -43,12 +43,12 @@
                                         height: 168,
                                         sizes: '(min-width: 960px) 220px, (min-width: 768px) calc((100vw - 5rem) / 4), calc((100vw - 3rem) / 2)',
                                         alt: item.show.title ~ ' - ' ~ item.video.name,
-                                        class: 'w-full transition-transform duration-300 ease-out group-hover:scale-105 motion-reduce:group-hover:scale-100',
+                                        class: 'w-full zw-thumb-hover',
                                     ) }}
                                     {{ include('partial/play-badge.twig', {duration: item.video.duration}) }}
                                 </div>
                                 <div class="self-center sm:mt-2 md:m-0">
-                                    <h3 class="font-bold leading-snug transition-colors group-hover:text-blauw">{{ item.show.title }}</h3>
+                                    <h3 class="font-bold leading-snug">{{ item.show.title }}</h3>
                                     <p class="mt-0.5 text-sm text-gray-300">{{ item.video.name }}</p>
                                 </div>
                             </a>
@@ -60,12 +60,12 @@
                         {% for item in block.shows %}
                             <li>
                                 <a href="{{ item.show.link }}"
-                                   class="block py-1 px-2 rounded-sm text-sm border border-gray-600 text-gray-300 hover:border-gray-400 hover:text-white transition">{{ item.show.title }}</a>
+                                   class="block py-1 px-2 rounded-sm text-sm border border-gray-600 text-gray-300">{{ item.show.title }}</a>
                             </li>
                         {% endfor %}
                         <li>
                             <a href="{{ function('get_post_type_archive_link', 'tv') }}"
-                               class="inline-flex items-center gap-1 py-1 pl-2 pr-1.5 rounded-sm text-sm bg-blauw text-white hover:bg-blauw/80 transition">
+                               class="inline-flex items-center gap-1 py-1 pl-2 pr-1.5 rounded-sm text-sm bg-blauw text-white">
                                 <span>Alle programma's</span>
                                 <span class="shrink-0 size-4 [&>svg]:size-full" aria-hidden="true">{{ icon('icon-chevron_right') }}</span>
                             </a>
@@ -79,8 +79,8 @@
                 <div class="{{ has_tv ? 'hidden group-has-[[value=fm]:checked]/gemist:block' }} [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-4 [&_a]:focus-visible:outline-blauw">
                     <ul class="grid sm:grid-cols-2 gap-x-4 gap-y-5">
                         {% for broadcast in block.broadcasts %}
-                            <li class="relative grid sm:block md:grid grid-cols-2 gap-4">
-                                <div class="flex aspect-[330/168] items-center justify-center gap-2 rounded-sm bg-gradient-to-br from-[#8f004e] to-roze">
+                            <li class="group relative grid sm:block md:grid grid-cols-2 gap-4">
+                                <div class="flex aspect-[330/168] items-center justify-center gap-2 rounded-sm bg-gradient-to-br from-[#8f004e] to-roze zw-thumb-hover">
                                     {% for maker in broadcast.show.meta('fm_show_makers')|rows|slice(0, 2)|default([{}]) %}
                                         {{ include('partial/fm-headshot.twig', {
                                             image: maker.fm_show_maker_foto,
