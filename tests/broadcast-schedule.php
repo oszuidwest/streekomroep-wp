@@ -50,6 +50,10 @@ namespace {
         return $GLOBALS['settings'][$name];
     }
 
+    function zw_prime_maker_photos(array $shows): void
+    {
+    }
+
     function zw_render_desking_block(string $template, array $block): void
     {
         $GLOBALS['block'] = $block;

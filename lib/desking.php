@@ -94,12 +94,6 @@ function zw_prime_front_page_caches(array $block): void
         $attachments[] = get_post_thumbnail_id($post->ID);
     }
 
-    foreach ($block['broadcasts'] ?? [] as ['show' => $show]) {
-        for ($row = 0; $row < (int) $show->raw_meta('fm_show_makers'); $row++) {
-            $attachments[] = $show->raw_meta('fm_show_makers_' . $row . '_fm_show_maker_foto');
-        }
-    }
-
     // Use raw term meta to avoid eager ACF image hydration.
     foreach ($block['terms'] ?? [] as $term) {
         $attachments[] = get_term_meta($term->id, 'dossier_afbeelding_hoog', true);

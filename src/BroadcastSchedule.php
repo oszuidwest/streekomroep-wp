@@ -104,7 +104,7 @@ class BroadcastSchedule
             }
         }
 
-        $shows = [...self::radioShows()];
+        $shows = self::radioShows();
         for ($date = new Carbon($scheduleStart); $date <= $scheduleEnd; $date->addDay()) {
             // Ensure all seven days exist, including days without configured broadcasts.
             $day = $this->getBroadcastDay($date);
@@ -140,16 +140,19 @@ class BroadcastSchedule
     }
 
     /** Returns the published radio shows. WordPress answers the same query from its cache the second time. */
-    public static function radioShows(): iterable
+    public static function radioShows(): array
     {
         // Request published posts explicitly because the payload is cached
         // publicly and must not include private shows visible to an editor.
-        return Timber::get_posts([
+        $shows = iterator_to_array(Timber::get_posts([
             'post_type' => 'fm',
             'post_status' => 'publish',
             'posts_per_page' => -1,
             'ignore_sticky_posts' => true,
-        ]);
+        ]));
+        zw_prime_maker_photos($shows);
+
+        return $shows;
     }
 
     /**

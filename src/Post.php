@@ -37,7 +37,9 @@ class Post extends \Timber\Post
         foreach ($this->schedule() as $rule) {
             if (in_array($dayname, $rule['fm_show_dagen'], true)) {
                 $start = $date->copy()->setTimeFromTimeString($rule['fm_show_starttijd']);
-                yield new RadioBroadcast($this, $start, RadioBroadcast::ruleEnd($date, $rule['fm_show_eindtijd']));
+                // The time field has no 24:00, so an end of 00:00:00 means the next midnight.
+                $end = $date->copy()->setTimeFromTimeString($rule['fm_show_eindtijd'] === '00:00:00' ? '24:00:00' : $rule['fm_show_eindtijd']);
+                yield new RadioBroadcast($this, $start, $end);
             }
         }
     }
@@ -54,7 +56,7 @@ class Post extends \Timber\Post
         }
 
         $retention = (int) get_field('radio_gemist_retentie', 'option');
-        $last = Carbon::now('Europe/Amsterdam')->startOfHour()->subHour();
+        $last = Carbon::now(wp_timezone())->startOfHour()->subHour();
         $end = $last->copy()->subDays($retention);
 
         foreach (range(0, $retention) as $age) {

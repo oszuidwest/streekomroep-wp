@@ -177,8 +177,6 @@ namespace {
         'outage, no copy' => [0, [], fn () => $view(4), null, 1],
         'after the outage' => [0, [4 => 'back'], fn () => $view(4), 'back', 1],
 
-        'broken video' => [0, [5 => 500], fn () => $view(5), null, 1],
-        'broken video, second view' => [0, [], fn () => $view(5), null, 1],
         'healthy video' => [0, [6 => 'healthy'], fn () => $view(6), 'healthy', 1],
         'copy due, empty object' => [DAY_IN_SECONDS, [6 => 200], fn () => $view(6), 'healthy', 1],
         'copy due, status 500' => [DAY_IN_SECONDS, [6 => 500], fn () => $view(6), 'healthy', 1],

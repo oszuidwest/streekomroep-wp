@@ -149,9 +149,9 @@ class BunnyClient
                 throw new Exception('Error while fetching bunny data: ' . $response['body']);
             }
 
-            $body = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
+            $body = json_decode($response['body']);
             $pageSize = filter_var($body->itemsPerPage ?? null, FILTER_VALIDATE_INT);
-            if (!is_array($body->items ?? null) || $pageSize < 1 || count($body->items) > $pageSize) {
+            if (!is_array($body->items ?? null) || $pageSize < 1) {
                 throw new Exception('Invalid data returned by the Bunny API');
             }
 

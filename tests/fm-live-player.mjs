@@ -755,7 +755,9 @@ test('half a minute of sound makes the next drop start with a short delay', () =
         audio.dispatch('playing');
     }
     advance(30000);
-    audio.dispatch('error');
+    // A closed stream can end with only a pause.
+    audio.ended = true;
+    audio.pause();
     advance(1000);
     assert.equal(audio.playCalls, 5);
 });

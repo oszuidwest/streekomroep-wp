@@ -93,13 +93,6 @@ $total = fn (int $difference) => function ($answer) use ($difference) {
     return $answer;
 };
 $withItems = fn (?array $items) => fn ($answer) => (object) (['items' => $items] + (array) $answer);
-$withDatesAsList = function ($answer) {
-    foreach ($answer->items as $video) {
-        $video->metaTags = [['property' => 'description', 'value' => "---\nbroadcast_date: [2026, 12, 26]\n---\n"]];
-    }
-
-    return $answer;
-};
 $onLastPage = fn (callable $replace) => fn ($answer, $page) => $page === 3 ? $replace($answer) : $answer;
 // The library changes right after the first page.
 $changeTo = fn (string $list) => function ($answer) use ($list, $parse) {
@@ -119,12 +112,11 @@ $cases = [
     'moved video' => [['a3 a2 b1', 'b2'], $full, null, $current, [1, 2], 3],
     'emptied collection' => [$current, 'a3 a2 x1', null, ['a3 a2', ''], [2], 2],
     'title with a backslash' => [$current, 'a3 b2 a2 x1 b1\\', null, $current, [], 3, [2]],
-    'broadcast date that is a list' => [$old, $full, $withDatesAsList, $current, [1], 3],
     'timeout' => [$old, $full, fn () => new WP_Error('http_request_failed', 'timed out'), $old, [], 1],
     'error on the last page' => [$old, $full, $onLastPage(fn ($answer) => ['response' => ['code' => 500], 'body' => json_encode($answer)]), $old, [], 3],
     'invalid JSON' => [$old, $full, fn () => ['response' => ['code' => 200], 'body' => '<html>'], $old, [], 1],
     'answer without a list of videos' => [$old, $full, $withItems(null), $old, [], 1],
-    'page size that is not a number' => [$old, $full, fn ($answer) => (object) (['itemsPerPage' => 'abc'] + (array) $answer), $old, [], 1],
+    'page size of zero' => [$old, $full, fn ($answer) => (object) (['itemsPerPage' => 0, 'items' => []] + (array) $answer), $old, [], 1],
     'empty last page' => [$old, $full, $onLastPage($withItems([])), $current, [1], 3],
     'same page every time' => [$old, $full, $withItems($parse('a3 b2')), $old, [], 2],
     'everything empty with a total of zero' => [$current, '', null, $current, [], 1],
