@@ -142,6 +142,7 @@ require_once 'lib/search.php';
 require_once 'lib/fragment_media.php';
 require_once 'lib/fragment_editor.php';
 require_once 'lib/article_feed.php';
+require_once 'lib/feed_last_modified.php';
 require_once 'lib/tinymce.php';
 require_once 'lib/dashboard.php';
 require_once 'lib/desking.php';
