@@ -26,11 +26,6 @@ class RadioBroadcast
         $this->end = $end;
     }
 
-    public static function sort(RadioBroadcast $lhs, RadioBroadcast $rhs)
-    {
-        return $lhs->start <=> $rhs->start;
-    }
-
     public function getDayLabel(): ?string
     {
         if ($this->start->isToday()) {

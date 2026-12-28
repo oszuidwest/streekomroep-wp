@@ -71,8 +71,9 @@ namespace {
     $failures = [];
 
     $settings = ['radio_geen_programma_naam' => 'Non-stop'];
-    $daily = $rule(BroadcastDay::WEEKDAY_NAMES, '07:00', '09:00');
-    $shows = [$show('Laat', $daily, $daily, $rule(BroadcastDay::WEEKDAY_NAMES, '22:00', '00:00'))];
+    $daily = fn (string $start, string $end): array => $rule(BroadcastDay::WEEKDAY_NAMES, $start, $end);
+    $tonight = $rule([BroadcastDay::WEEKDAY_NAMES[Carbon::today(wp_timezone())->dayOfWeekIso]], '22:00', '00:00');
+    $shows = [$show('Laat', $tonight, $daily('09:00', '10:00'), $daily('07:00', '09:00'), $daily('07:30', '08:30'))];
 
     // Week A started yesterday, week B runs past the seven days and overlaps A on one day, and weeks C and D miss a date.
     $week = fn (string $name, string $start, string $end): array => ['start' => $start, 'eind' => $end, 'shows' => array_map(fn ($day) => ['dag' => $day, 'show' => null, 'naam_override' => $name, 'starttijden' => ''], BroadcastDay::WEEKDAY_NAMES)];
@@ -85,10 +86,9 @@ namespace {
         $failures[] = 'TV weeks: got ' . json_encode($television);
     }
 
-    $day = $schedule->getToday();
     $slots = array_map(
         fn ($broadcast) => $broadcast->getName() . ' ' . $broadcast->start->format('H:i') . '-' . $broadcast->end->format('H:i j'),
-        $day->radio
+        [...$schedule->getToday()->radio, ...$schedule->getTomorrow()->radio]
     );
 
     $today = Carbon::today(wp_timezone())->format('j');
@@ -96,9 +96,15 @@ namespace {
     $expected = [
         'Non-stop 00:00-07:00 ' . $today,
         'Laat 07:00-09:00 ' . $today,
-        'Laat 07:00-09:00 ' . $today,
-        'Non-stop 09:00-22:00 ' . $today,
+        'Laat 07:30-08:30 ' . $today,
+        'Laat 09:00-10:00 ' . $today,
+        'Non-stop 10:00-22:00 ' . $today,
         'Laat 22:00-00:00 ' . $tomorrow,
+        'Non-stop 00:00-07:00 ' . $tomorrow,
+        'Laat 07:00-09:00 ' . $tomorrow,
+        'Laat 07:30-08:30 ' . $tomorrow,
+        'Laat 09:00-10:00 ' . $tomorrow,
+        'Non-stop 10:00-23:59 ' . $tomorrow,
     ];
     if ($slots !== $expected) {
         $failures[] = sprintf('slots: expected %s, got %s', json_encode($expected), json_encode($slots));

@@ -57,14 +57,30 @@ class BroadcastSchedule
 
         // All seven days exist, including days without configured broadcasts.
         $shows = self::radioShows();
+        $fillerTitle = get_field('radio_geen_programma_naam', 'option') ?: 'Non-stop';
         $today = Carbon::today(wp_timezone());
         foreach (range(0, 6) as $offset) {
             $date = $today->copy()->addDays($offset);
             $this->days[$date->toDateString()] = $day = new BroadcastDay(DateTimeImmutable::createFromMutable($date));
+
+            $broadcasts = [];
             foreach ($shows as $show) {
-                foreach ($show->broadcastsOn($date) as $broadcast) {
-                    $day->addRadio($broadcast);
+                array_push($broadcasts, ...$show->broadcastsOn($date));
+            }
+            usort($broadcasts, fn ($lhs, $rhs) => $lhs->start <=> $rhs->start);
+
+            $time = $date;
+            foreach ($broadcasts as $broadcast) {
+                if ($broadcast->start > $time) {
+                    $day->radio[] = new RadioBroadcast($fillerTitle, $time, $broadcast->start);
                 }
+                $day->radio[] = $broadcast;
+                // Keep the latest time reached: rules can overlap, and a rule past midnight has its end before its start.
+                $time = max($time, $broadcast->start, $broadcast->end);
+            }
+
+            if ($time->isSameDay($date) && !$time->isEndOfDay()) {
+                $day->radio[] = new RadioBroadcast($fillerTitle, $time, $time->copy()->endOfDay());
             }
         }
 
@@ -92,27 +108,6 @@ class BroadcastSchedule
 
                     $day->addTelevision(new TelevisionBroadcast($show, $name !== '' ? $name : $show->post_title, $entry['starttijden']));
                 }
-            }
-        }
-
-        $fillerTitle = get_field('radio_geen_programma_naam', 'option') ?: 'Non-stop';
-        foreach ($this->days as $day) {
-            $time = new Carbon($day->date)->setTime(0, 0, 0);
-            $newBroadcasts = [];
-            foreach ($day->radio as $broadcast) {
-                if ($broadcast->start > $time) {
-                    $newBroadcasts[] = new RadioBroadcast($fillerTitle, $time, $broadcast->start);
-                }
-                // Keep the latest time reached: rules can overlap, and a rule past midnight has its end before its start.
-                $time = max($time, $broadcast->start, $broadcast->end);
-            }
-
-            if ($time->isSameDay($day->date) && !$time->isEndOfDay()) {
-                $newBroadcasts[] = new RadioBroadcast($fillerTitle, $time, $time->copy()->endOfDay());
-            }
-
-            foreach ($newBroadcasts as $broadcast) {
-                $day->addRadio($broadcast);
             }
         }
     }
