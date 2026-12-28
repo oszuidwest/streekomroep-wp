@@ -151,11 +151,6 @@ class Site extends \Timber\Site
         return $cache[$name] = str_replace('<svg ', '<svg class="fill-current" ', $svg);
     }
 
-    public function imgproxy($src, $width, $height)
-    {
-        return zw_imgproxy($src, $width, $height);
-    }
-
     public function add_to_twig($twig)
     {
         $twig->addExtension(new MarkdownExtension());
@@ -172,7 +167,7 @@ class Site extends \Timber\Site
         $twig->addFilter(new \Twig\TwigFilter('format_duration', [$this, 'format_duration']));
         $twig->addFunction(new \Twig\TwigFunction('icon', [$this, 'get_icon']));
         $twig->addFunction(new \Twig\TwigFunction('responsive_image_srcset_widths', [ResponsiveImage::class, 'srcsetForWidths']));
-        $twig->addFilter(new \Twig\TwigFilter('imgproxy', [$this, 'imgproxy']));
+        $twig->addFilter(new \Twig\TwigFilter('imgproxy', 'zw_imgproxy'));
         $twig->addFilter(new \Twig\TwigFilter('rows', 'zw_acf_rows'));
         $twig->addFilter(new \Twig\TwigFilter('plain', 'zw_plain_text'));
         return $twig;

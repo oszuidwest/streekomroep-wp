@@ -9,9 +9,9 @@
 namespace Timber {
     class Timber
     {
-        public static function get_posts(array $args): array
+        public static function get_posts(array $args): PostArrayObject
         {
-            return $args['post_status'] === 'publish' ? $GLOBALS['shows'] : [];
+            return new PostArrayObject($args['post_status'] === 'publish' ? $GLOBALS['shows'] : []);
         }
     }
 }

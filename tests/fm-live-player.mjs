@@ -653,47 +653,27 @@ test('a reconnected socket that stays silent clears the track after the grace pe
     assert.equal(harness.mediaSession.metadata.title, 'ZuidWest FM');
 });
 
-test('a drop while online retries both servers until either one plays', () => {
-    for (const seconds of [10, 180]) {
+test('each failed HLS attempt tries Icecast at once and then backs off until either one plays', () => {
+    for (const [failure, delays] of [['element', [1, 2, 4, 8]], ['sources', [1, 2, 4, 8, 16, 30, 30]]]) {
         const {audio, advance, button, FakeHls} = startPlaying();
-        const failHls = () => FakeHls.instances.at(-1).fail();
-        let down = true;
-        const attempts = [];
-        const play = audio.play.bind(audio);
-        audio.play = function () {
-            const result = play();
-            const onHls = Boolean(audio.getAttribute('src'));
-            attempts.push(onHls ? 'HLS' : 'Icecast');
-            if (!down) {
-                audio.dispatch('playing');
-            } else if (onHls) {
-                failHls();
-            } else {
-                audio.sources.forEach((source) => audio.dispatch('error', {target: source}));
-            }
-            return result;
-        };
+        for (const [i, delay] of delays.entries()) {
+            assert.ok(audio.getAttribute('src'));
+            FakeHls.instances[i].fail();
+            assert.equal(audio.sources[0]?.type, 'audio/aac');
+            const targets = failure === 'element' ? [audio] : audio.sources;
+            targets.forEach((target) => audio.dispatch('error', {target}));
 
-        failHls();
-        advance(seconds * 1000);
-        assert.equal(button.label(), 'Pauzeer');
-        assert.deepEqual(attempts.slice(0, 3), ['Icecast', 'HLS', 'Icecast']);
-        down = false;
-        const before = attempts.length;
+            advance(delay * 1000 - 1);
+            assert.equal(button.label(), 'Pauzeer');
+            assert.equal(FakeHls.instances.length, i + 1);
+            advance(1);
+            assert.equal(FakeHls.instances.length, i + 2);
+        }
+
+        audio.dispatch('playing');
         advance(60000);
-        assert.equal(attempts.length, before + 1);
+        assert.equal(audio.playCalls, 1 + 2 * delays.length);
         assert.equal(button.label(), 'Pauzeer');
-    }
-});
-
-test('every failed HLS attempt tries Icecast at once, not only the first', () => {
-    const {audio, advance, FakeHls} = startPlaying();
-    for (let i = 0; i < 4; i++) {
-        FakeHls.instances[i].fail();
-        assert.equal(audio.sources[0]?.type, 'audio/aac');
-        audio.dispatch('error');
-        advance(1000 * 2 ** i);
-        assert.equal(FakeHls.instances.length, i + 2);
     }
 });
 

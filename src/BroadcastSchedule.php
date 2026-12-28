@@ -144,12 +144,12 @@ class BroadcastSchedule
     {
         // Request published posts explicitly because the payload is cached
         // publicly and must not include private shows visible to an editor.
-        $shows = iterator_to_array(Timber::get_posts([
+        $shows = Timber::get_posts([
             'post_type' => 'fm',
             'post_status' => 'publish',
             'posts_per_page' => -1,
             'ignore_sticky_posts' => true,
-        ]));
+        ])->to_array();
         zw_prime_maker_photos($shows);
 
         return $shows;
