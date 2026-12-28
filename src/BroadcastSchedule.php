@@ -3,7 +3,6 @@
 namespace Streekomroep;
 
 use Carbon\Carbon;
-use DateTime;
 use DateTimeImmutable;
 use Timber\Timber;
 
@@ -61,7 +60,7 @@ class BroadcastSchedule
         $today = Carbon::today(wp_timezone());
         foreach (range(0, 6) as $offset) {
             $date = $today->copy()->addDays($offset);
-            $day = $this->getBroadcastDay($date);
+            $this->days[$date->toDateString()] = $day = new BroadcastDay(DateTimeImmutable::createFromMutable($date));
             foreach ($shows as $show) {
                 foreach ($show->broadcastsOn($date) as $broadcast) {
                     $day->addRadio($broadcast);
@@ -70,14 +69,9 @@ class BroadcastSchedule
         }
 
         foreach ($tvWeeks as $week) {
-            $start = DateTime::createFromFormat('!Y-m-d', $week['start'], wp_timezone());
-            $end = DateTime::createFromFormat('!Y-m-d', $week['eind'], wp_timezone());
-            if (!$start || !$end) {
-                continue;
-            }
-
-            foreach ($this->days as $day) {
-                if ($day->date < $start || $day->date > $end) {
+            foreach ($this->days as $date => $day) {
+                // ACF returns the dates as Y-m-d, like the keys of the days. Without an end date, every day is too late.
+                if (!$week['start'] || $date < $week['start'] || $date > $week['eind']) {
                     continue;
                 }
 
@@ -194,13 +188,6 @@ class BroadcastSchedule
         return self::$cacheVersion = is_string($version) && $version !== '' ? $version : '0';
     }
 
-    private function getBroadcastDay(DateTime $date)
-    {
-        $format = $date->format('Y-m-d');
-        $this->days[$format] ??= new BroadcastDay(DateTimeImmutable::createFromMutable($date));
-        return $this->days[$format];
-    }
-
     private function getRadioBroadcasts()
     {
         return $this->radioBroadcasts ??= array_merge(...array_column($this->days, 'radio'));
@@ -290,11 +277,11 @@ class BroadcastSchedule
 
     public function getToday()
     {
-        return $this->getBroadcastDay(new DateTime('now', wp_timezone()));
+        return $this->days[Carbon::today(wp_timezone())->toDateString()];
     }
 
     public function getTomorrow()
     {
-        return $this->getBroadcastDay(new DateTime('tomorrow', wp_timezone()));
+        return $this->days[Carbon::tomorrow(wp_timezone())->toDateString()];
     }
 }

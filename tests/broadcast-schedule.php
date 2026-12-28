@@ -74,10 +74,10 @@ namespace {
     $daily = $rule(BroadcastDay::WEEKDAY_NAMES, '07:00', '09:00');
     $shows = [$show('Laat', $daily, $daily, $rule(BroadcastDay::WEEKDAY_NAMES, '22:00', '00:00'))];
 
-    // Week A started yesterday, week B runs past the seven days and overlaps A on one day, and week C has no start.
+    // Week A started yesterday, week B runs past the seven days and overlaps A on one day, and weeks C and D miss a date.
     $week = fn (string $name, string $start, string $end): array => ['start' => $start, 'eind' => $end, 'shows' => array_map(fn ($day) => ['dag' => $day, 'show' => null, 'naam_override' => $name, 'starttijden' => ''], BroadcastDay::WEEKDAY_NAMES)];
     $date = fn (int $days): string => Carbon::today(wp_timezone())->addDays($days)->toDateString();
-    $weeks = [$week('A', $date(-1), $date(2)), $week('B', $date(2), $date(9)), $week('C', '', $date(9))];
+    $weeks = [$week('A', $date(-1), $date(2)), $week('B', $date(2), $date(9)), $week('C', '', $date(9)), $week('D', $date(0), '')];
 
     $schedule = new BroadcastSchedule();
     $television = array_map(fn ($day) => implode(array_column($day->television, 'name')), $schedule->days);
@@ -91,8 +91,8 @@ namespace {
         $day->radio
     );
 
-    $today = $day->date->format('j');
-    $tomorrow = $day->date->modify('+1 day')->format('j');
+    $today = Carbon::today(wp_timezone())->format('j');
+    $tomorrow = Carbon::tomorrow(wp_timezone())->format('j');
     $expected = [
         'Non-stop 00:00-07:00 ' . $today,
         'Laat 07:00-09:00 ' . $today,
