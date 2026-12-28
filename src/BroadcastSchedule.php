@@ -60,7 +60,7 @@ class BroadcastSchedule
         $fillerTitle = get_field('radio_geen_programma_naam', 'option') ?: 'Non-stop';
         $today = Carbon::today(wp_timezone());
         foreach (range(0, 6) as $offset) {
-            $date = $today->copy()->addDays($offset);
+            $date = $today->copy()->addDays($offset)->startOfDay();
             $this->days[$date->toDateString()] = $day = new BroadcastDay(DateTimeImmutable::createFromMutable($date));
 
             $broadcasts = [];

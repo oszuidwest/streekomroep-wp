@@ -117,6 +117,7 @@ $cases = [
     'invalid JSON' => [$old, $full, fn () => ['response' => ['code' => 200], 'body' => '<html>'], $old, [], 1],
     'answer without a list of videos' => [$old, $full, $withItems(null), $old, [], 1],
     'page size of zero' => [$old, $full, fn ($answer) => (object) (['itemsPerPage' => 0, 'items' => []] + (array) $answer), $old, [], 1],
+    'more videos than the page size' => [['a3', ''], $full, fn ($answer) => (object) (['itemsPerPage' => 1] + (array) $answer), ['a3', ''], [], 1],
     'empty last page' => [$old, $full, $onLastPage($withItems([])), $current, [1], 3],
     'same page every time' => [$old, $full, $withItems($parse('a3 b2')), $old, [], 2],
     'everything empty with a total of zero' => [$current, '', null, $current, [], 1],

@@ -76,13 +76,13 @@ class BunnyClient
         }
 
         // Only finished videos are cached, so one that Bunny still encodes shows as soon as it is ready.
-        if ($video?->status === Video::STATUS_FINISHED) {
-            $video = VideoCollection::prepareForStorage($video);
-            set_transient($key, [$video, time() + DAY_IN_SECONDS], MONTH_IN_SECONDS);
-        } elseif ($copy) {
+        if ($video?->status !== Video::STATUS_FINISHED) {
             delete_transient($key);
+            return $video;
         }
 
+        $video = VideoCollection::prepareForStorage($video);
+        set_transient($key, [$video, time() + DAY_IN_SECONDS], MONTH_IN_SECONDS);
         return $video;
     }
 
@@ -149,9 +149,9 @@ class BunnyClient
                 throw new Exception('Error while fetching bunny data: ' . $response['body']);
             }
 
-            $body = json_decode($response['body']);
+            $body = json_decode($response['body'], flags: JSON_THROW_ON_ERROR);
             $pageSize = filter_var($body->itemsPerPage ?? null, FILTER_VALIDATE_INT);
-            if (!is_array($body->items ?? null) || $pageSize < 1) {
+            if (!is_array($body->items ?? null) || $pageSize < 1 || count($body->items) > $pageSize) {
                 throw new Exception('Invalid data returned by the Bunny API');
             }
 

@@ -37,7 +37,7 @@ namespace {
 
     function wp_timezone(): DateTimeZone
     {
-        return new DateTimeZone('Europe/Amsterdam');
+        return new DateTimeZone('America/Santiago');
     }
 
     function get_transient(string $key): array
@@ -70,9 +70,11 @@ namespace {
     };
     $failures = [];
 
+    // Santiago skips midnight on Sunday. Monday starts at 00:00 again. Recordings still use Amsterdam time.
+    Carbon::setTestNow(Carbon::parse('2026-09-06 12:00', wp_timezone()));
     $settings = ['radio_geen_programma_naam' => 'Non-stop'];
     $daily = fn (string $start, string $end): array => $rule(BroadcastDay::WEEKDAY_NAMES, $start, $end);
-    $tonight = $rule([BroadcastDay::WEEKDAY_NAMES[Carbon::today(wp_timezone())->dayOfWeekIso]], '22:00', '00:00');
+    $tonight = $rule(['zondag'], '22:00', '00:00');
     $shows = [$show('Laat', $tonight, $daily('09:00', '10:00'), $daily('07:00', '09:00'), $daily('07:30', '08:30'))];
 
     // Week A started yesterday, week B runs past the seven days and overlaps A on one day, and weeks C and D miss a date.
@@ -91,20 +93,18 @@ namespace {
         [...$schedule->getToday()->radio, ...$schedule->getTomorrow()->radio]
     );
 
-    $today = Carbon::today(wp_timezone())->format('j');
-    $tomorrow = Carbon::tomorrow(wp_timezone())->format('j');
     $expected = [
-        'Non-stop 00:00-07:00 ' . $today,
-        'Laat 07:00-09:00 ' . $today,
-        'Laat 07:30-08:30 ' . $today,
-        'Laat 09:00-10:00 ' . $today,
-        'Non-stop 10:00-22:00 ' . $today,
-        'Laat 22:00-00:00 ' . $tomorrow,
-        'Non-stop 00:00-07:00 ' . $tomorrow,
-        'Laat 07:00-09:00 ' . $tomorrow,
-        'Laat 07:30-08:30 ' . $tomorrow,
-        'Laat 09:00-10:00 ' . $tomorrow,
-        'Non-stop 10:00-23:59 ' . $tomorrow,
+        'Non-stop 01:00-07:00 6',
+        'Laat 07:00-09:00 6',
+        'Laat 07:30-08:30 6',
+        'Laat 09:00-10:00 6',
+        'Non-stop 10:00-22:00 6',
+        'Laat 22:00-00:00 7',
+        'Non-stop 00:00-07:00 7',
+        'Laat 07:00-09:00 7',
+        'Laat 07:30-08:30 7',
+        'Laat 09:00-10:00 7',
+        'Non-stop 10:00-23:59 7',
     ];
     if ($slots !== $expected) {
         $failures[] = sprintf('slots: expected %s, got %s', json_encode($expected), json_encode($slots));

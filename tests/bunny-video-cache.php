@@ -154,6 +154,12 @@ namespace {
         $bunny[1] = 'new';
         return 'new, the other visitor got ' . $view(1);
     };
+    // Another visitor still gets the video while the panel waits for Bunny, which then answers that it is gone.
+    $deleted = function () use ($view, &$bunny) {
+        $bunny[3] = 'gone';
+        $view(3);
+        return $bunny[3] = 404;
+    };
 
     // Per step: the seconds since the previous one, the new answers of Bunny, the action, its result and the calls to Bunny.
     $steps = [
@@ -162,6 +168,8 @@ namespace {
         'after a day' => [1, [], fn () => $view(1), 'new, the other visitor got old', 1],
         'deleted video' => [DAY_IN_SECONDS, [1 => 404], fn () => $view(1), null, 1],
         'deleted video, second view' => [0, [], fn () => $view(1), null, 1],
+        'panel, video deleted during the request' => [0, [3 => $deleted], fn () => $panel(3), 'unknown', 2],
+        'page after that' => [0, [], fn () => $view(3), null, 1],
         'video that Bunny still encodes' => [0, [2 => 'encoding'], fn () => $view(2), 'encoding', 1],
         'encoded right after' => [0, [2 => 'ready'], fn () => $view(2), 'ready', 1],
         'panel, within the day' => [0, [2 => 'changed'], fn () => $panel(2), 'ready', 1],

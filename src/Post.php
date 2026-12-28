@@ -56,7 +56,7 @@ class Post extends \Timber\Post
         }
 
         $retention = (int) get_field('radio_gemist_retentie', 'option');
-        $last = Carbon::now(wp_timezone())->startOfHour()->subHour();
+        $last = Carbon::now('Europe/Amsterdam')->startOfHour()->subHour();
         $end = $last->copy()->subDays($retention);
 
         foreach (range(0, $retention) as $age) {
