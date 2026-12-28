@@ -3,7 +3,6 @@
 namespace Streekomroep;
 
 use Carbon\Carbon;
-use DateTime;
 use DateTimeImmutable;
 use Timber\Timber;
 
@@ -31,11 +30,6 @@ class BroadcastSchedule
     {
         $this->days = [];
 
-        $scheduleStart = new DateTime('now', wp_timezone());
-        $scheduleStart->setTime(0, 0);
-        $scheduleEnd = clone $scheduleStart;
-        $scheduleEnd->add(new \DateInterval('P6D'));
-
         $tvWeeks = self::getTvWeeks();
 
         // Prime all referenced shows before Timber hydration.
@@ -61,27 +55,42 @@ class BroadcastSchedule
             }
         }
 
-        foreach ($tvWeeks as $week) {
-            $start = DateTime::createFromFormat('Y-m-d', $week['start'], wp_timezone());
-            if ($start === false) {
-                continue;
+        // All seven days exist, including days without configured broadcasts.
+        $shows = self::radioShows();
+        $fillerTitle = get_field('radio_geen_programma_naam', 'option') ?: 'Non-stop';
+        $today = Carbon::today(wp_timezone());
+        foreach (range(0, 6) as $offset) {
+            $date = $today->copy()->addDays($offset)->startOfDay();
+            $this->days[$date->toDateString()] = $day = new BroadcastDay(DateTimeImmutable::createFromMutable($date));
+
+            $broadcasts = [];
+            foreach ($shows as $show) {
+                array_push($broadcasts, ...$show->broadcastsOn($date));
             }
-            $start->setTime(0, 0);
-            if ($start < $scheduleStart) {
-                $start = $scheduleStart;
-            }
-            $end = DateTime::createFromFormat('Y-m-d', $week['eind'], wp_timezone());
-            if ($end === false) {
-                continue;
-            }
-            $end->setTime(0, 0);
-            if ($end > $scheduleEnd) {
-                $end = $scheduleEnd;
+            usort($broadcasts, fn ($lhs, $rhs) => $lhs->start <=> $rhs->start);
+
+            $time = $date;
+            foreach ($broadcasts as $broadcast) {
+                if ($broadcast->start > $time) {
+                    $day->radio[] = new RadioBroadcast($fillerTitle, $time, $broadcast->start);
+                }
+                $day->radio[] = $broadcast;
+                // Keep the latest time reached: rules can overlap, and a rule past midnight has its end before its start.
+                $time = max($time, $broadcast->start, $broadcast->end);
             }
 
-            $date = clone $start;
-            while ($date <= $end) {
-                $day = $this->getBroadcastDay($date);
+            if ($time->isSameDay($date) && !$time->isEndOfDay()) {
+                $day->radio[] = new RadioBroadcast($fillerTitle, $time, $time->copy()->endOfDay());
+            }
+        }
+
+        foreach ($tvWeeks as $week) {
+            foreach ($this->days as $date => $day) {
+                // ACF returns the dates as Y-m-d, like the keys of the days. Without an end date, every day is too late.
+                if (!$week['start'] || $date < $week['start'] || $date > $week['eind']) {
+                    continue;
+                }
+
                 $dayname = $day->getName();
 
                 foreach ($week['shows'] as $entry) {
@@ -99,57 +108,24 @@ class BroadcastSchedule
 
                     $day->addTelevision(new TelevisionBroadcast($show, $name !== '' ? $name : $show->post_title, $entry['starttijden']));
                 }
-
-                $date->add(new \DateInterval('P1D'));
             }
         }
-
-        $shows = [...self::radioShows()];
-        for ($date = new Carbon($scheduleStart); $date <= $scheduleEnd; $date->addDay()) {
-            // Ensure all seven days exist, including days without configured broadcasts.
-            $day = $this->getBroadcastDay($date);
-            foreach ($shows as $show) {
-                foreach ($show->broadcastsOn($date) as $broadcast) {
-                    $day->addRadio($broadcast);
-                }
-            }
-        }
-
-        $fillerTitle = get_field('radio_geen_programma_naam', 'option') ?: 'Non-stop';
-        foreach ($this->days as $day) {
-            $time = new Carbon($day->date)->setTime(0, 0, 0);
-            $newBroadcasts = [];
-            foreach ($day->radio as $broadcast) {
-                if ($broadcast->start > $time) {
-                    $newBroadcasts[] = new RadioBroadcast($fillerTitle, $time, $broadcast->start);
-                }
-                // Keep the latest time reached: rules can overlap, and a rule past midnight has its end before its start.
-                $time = max($time, $broadcast->start, $broadcast->end);
-            }
-
-            if ($time->isSameDay($day->date) && !$time->isEndOfDay()) {
-                $newBroadcasts[] = new RadioBroadcast($fillerTitle, $time, $time->copy()->endOfDay());
-            }
-
-            foreach ($newBroadcasts as $broadcast) {
-                $day->addRadio($broadcast);
-            }
-        }
-
-        ksort($this->days);
     }
 
     /** Returns the published radio shows. WordPress answers the same query from its cache the second time. */
-    public static function radioShows(): iterable
+    public static function radioShows(): array
     {
         // Request published posts explicitly because the payload is cached
         // publicly and must not include private shows visible to an editor.
-        return Timber::get_posts([
+        $shows = Timber::get_posts([
             'post_type' => 'fm',
             'post_status' => 'publish',
             'posts_per_page' => -1,
             'ignore_sticky_posts' => true,
-        ]);
+        ])->to_array();
+        zw_prime_maker_photos($shows);
+
+        return $shows;
     }
 
     /**
@@ -205,13 +181,6 @@ class BroadcastSchedule
 
         $version = get_transient(self::TV_SCHEDULE_VERSION);
         return self::$cacheVersion = is_string($version) && $version !== '' ? $version : '0';
-    }
-
-    private function getBroadcastDay(DateTime $date)
-    {
-        $format = $date->format('Y-m-d');
-        $this->days[$format] ??= new BroadcastDay(DateTimeImmutable::createFromMutable($date));
-        return $this->days[$format];
     }
 
     private function getRadioBroadcasts()
@@ -303,11 +272,11 @@ class BroadcastSchedule
 
     public function getToday()
     {
-        return $this->getBroadcastDay(new DateTime('now', wp_timezone()));
+        return $this->days[Carbon::today(wp_timezone())->toDateString()];
     }
 
     public function getTomorrow()
     {
-        return $this->getBroadcastDay(new DateTime('tomorrow', wp_timezone()));
+        return $this->days[Carbon::tomorrow(wp_timezone())->toDateString()];
     }
 }

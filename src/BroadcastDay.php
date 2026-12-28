@@ -35,12 +35,6 @@ class BroadcastDay
         return self::WEEKDAY_NAMES[(int)$this->date->format('N')];
     }
 
-    public function addRadio(RadioBroadcast $broadcast)
-    {
-        $this->radio[] = $broadcast;
-        usort($this->radio, [RadioBroadcast::class, 'sort']);
-    }
-
     public function addTelevision(TelevisionBroadcast $broadcast)
     {
         $this->television[] = $broadcast;

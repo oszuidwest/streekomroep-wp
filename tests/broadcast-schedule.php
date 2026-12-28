@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Tests FM schedule slots for overlapping rules and a show that ends at midnight, and which recorded hours are offered.
+ * Tests the days of a TV week, FM schedule slots for overlapping rules and a show that ends at midnight, and which recorded hours are offered.
  *
  * Run with: composer test:broadcast-schedule
  */
@@ -9,9 +9,9 @@
 namespace Timber {
     class Timber
     {
-        public static function get_posts(array $args): array
+        public static function get_posts(array $args): PostArrayObject
         {
-            return $args['post_status'] === 'publish' ? $GLOBALS['shows'] : [];
+            return new PostArrayObject($args['post_status'] === 'publish' ? $GLOBALS['shows'] : []);
         }
     }
 }
@@ -37,17 +37,21 @@ namespace {
 
     function wp_timezone(): DateTimeZone
     {
-        return new DateTimeZone('Europe/Amsterdam');
+        return new DateTimeZone('America/Santiago');
     }
 
     function get_transient(string $key): array
     {
-        return [];
+        return $GLOBALS['weeks'];
     }
 
     function get_field(string $name, string $post_id): mixed
     {
         return $GLOBALS['settings'][$name];
+    }
+
+    function zw_prime_maker_photos(array $shows): void
+    {
     }
 
     function zw_render_desking_block(string $template, array $block): void
@@ -66,29 +70,41 @@ namespace {
     };
     $failures = [];
 
+    // Santiago skips midnight on Sunday. Monday starts at 00:00 again. Recordings still use Amsterdam time.
+    Carbon::setTestNow(Carbon::parse('2026-09-06 12:00', wp_timezone()));
     $settings = ['radio_geen_programma_naam' => 'Non-stop'];
-    $daily = $rule(BroadcastDay::WEEKDAY_NAMES, '07:00', '09:00');
-    $shows = [$show('Laat', $daily, $daily, $rule(BroadcastDay::WEEKDAY_NAMES, '22:00', '00:00'))];
+    $daily = fn (string $start, string $end): array => $rule(BroadcastDay::WEEKDAY_NAMES, $start, $end);
+    $tonight = $rule(['zondag'], '22:00', '00:00');
+    $shows = [$show('Laat', $tonight, $daily('09:00', '10:00'), $daily('07:00', '09:00'), $daily('07:30', '08:30'))];
+
+    // Week A started yesterday, week B runs past the seven days and overlaps A on one day, and weeks C and D miss a date.
+    $week = fn (string $name, string $start, string $end): array => ['start' => $start, 'eind' => $end, 'shows' => array_map(fn ($day) => ['dag' => $day, 'show' => null, 'naam_override' => $name, 'starttijden' => ''], BroadcastDay::WEEKDAY_NAMES)];
+    $date = fn (int $days): string => Carbon::today(wp_timezone())->addDays($days)->toDateString();
+    $weeks = [$week('A', $date(-1), $date(2)), $week('B', $date(2), $date(9)), $week('C', '', $date(9)), $week('D', $date(0), '')];
 
     $schedule = new BroadcastSchedule();
-    if (count($schedule->days) !== 7) {
-        $failures[] = 'the schedule has ' . count($schedule->days) . ' days';
+    $television = array_map(fn ($day) => implode(array_column($day->television, 'name')), $schedule->days);
+    if ($television !== array_combine(array_map($date, range(0, 6)), ['A', 'A', 'AB', 'B', 'B', 'B', 'B'])) {
+        $failures[] = 'TV weeks: got ' . json_encode($television);
     }
 
-    $day = $schedule->getToday();
     $slots = array_map(
         fn ($broadcast) => $broadcast->getName() . ' ' . $broadcast->start->format('H:i') . '-' . $broadcast->end->format('H:i j'),
-        $day->radio
+        [...$schedule->getToday()->radio, ...$schedule->getTomorrow()->radio]
     );
 
-    $today = $day->date->format('j');
-    $tomorrow = $day->date->modify('+1 day')->format('j');
     $expected = [
-        'Non-stop 00:00-07:00 ' . $today,
-        'Laat 07:00-09:00 ' . $today,
-        'Laat 07:00-09:00 ' . $today,
-        'Non-stop 09:00-22:00 ' . $today,
-        'Laat 22:00-00:00 ' . $tomorrow,
+        'Non-stop 01:00-07:00 6',
+        'Laat 07:00-09:00 6',
+        'Laat 07:30-08:30 6',
+        'Laat 09:00-10:00 6',
+        'Non-stop 10:00-22:00 6',
+        'Laat 22:00-00:00 7',
+        'Non-stop 00:00-07:00 7',
+        'Laat 07:00-09:00 7',
+        'Laat 07:30-08:30 7',
+        'Laat 09:00-10:00 7',
+        'Non-stop 10:00-23:59 7',
     ];
     if ($slots !== $expected) {
         $failures[] = sprintf('slots: expected %s, got %s', json_encode($expected), json_encode($slots));

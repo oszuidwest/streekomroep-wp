@@ -3,7 +3,7 @@
 /**
  * Builds Yoast's sitemaps of articles, videos and shows with far fewer queries and the same output.
  *
- * Yoast sorts all posts again for every 100 it needs, and then looks up each post and image by itself.
+ * Yoast sorts all posts again for every 100 it needs, and then looks up each image in the text by itself.
  * This only looks at Yoast's SQL: if a later version changes that, sitemaps are slow again but not broken.
  */
 
@@ -15,7 +15,7 @@ add_filter('wpseo_posts_where', function ($where) {
 });
 
 /**
- * Sorts the posts of a sitemap once, and loads everything Yoast is going to look up for the next posts.
+ * Sorts the posts of a sitemap once, and loads the next posts with the images in their text.
  *
  * @param string $sql Any query.
  * @return string The query, with IDs instead of the sort if it is Yoast's.
@@ -43,13 +43,10 @@ function zw_batch_sitemap_query($sql)
         return $sql;
     }
 
-    _prime_post_caches($post_ids, false);
-    $posts = array_map(get_post(...), $post_ids);
-    preg_match_all('/wp-image-(\d+)/', implode(' ', array_column($posts, 'post_content')), $images);
-    $text_images = wp_parse_id_list($images[1]);
-    // Yoast reads only the meta of a featured image, but also the status of an image in the text.
-    _prime_post_caches($text_images, false, false);
-    update_postmeta_cache([...array_map(get_post_thumbnail_id(...), $posts), ...$text_images]);
+    _prime_post_caches($post_ids, false, false);
+    preg_match_all('/wp-image-(\d+)/', implode(' ', array_column(array_map(get_post(...), $post_ids), 'post_content')), $images);
+    // One query for the meta of the posts and of the images in their text. Yoast loads the featured images itself.
+    _prime_post_caches([...$post_ids, ...wp_parse_id_list($images[1])], false);
 
     // MariaDB ignores the order of a subquery without a LIMIT.
     $list = implode(',', $post_ids);

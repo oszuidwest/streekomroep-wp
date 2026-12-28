@@ -36,23 +36,13 @@ function get_post(int $id): object
     return (object) ['ID' => $id, 'post_content' => 'text <img class="wp-image-' . ($id + 20000) . ' size-large">'];
 }
 
-function get_post_thumbnail_id(object $post): int
-{
-    return $post->ID + 10000;
-}
-
 function _prime_post_caches(array $ids, bool $terms = true, bool $meta = true): void
 {
     assert_same(false, $terms, 'A sitemap has no use for terms.');
     $GLOBALS['loaded']['posts'][] = array_values($ids);
     if ($meta) {
-        update_postmeta_cache($ids);
+        $GLOBALS['loaded']['meta'][] = array_values($ids);
     }
-}
-
-function update_postmeta_cache(array $ids): void
-{
-    $GLOBALS['loaded']['meta'][] = array_values($ids);
 }
 
 function assert_same(mixed $expected, mixed $actual, string $message): void
@@ -85,11 +75,11 @@ foreach (array_fill_keys(range(0, 900, 100), 1) + [1000 => 2, 250 => 3, 2600 => 
 }
 assert_same($sort . ' LIMIT 1000 OFFSET 0', $wpdb->sorts[0], 'The sort must be the one of Yoast, with the filters of other plugins.');
 
-// What Yoast looks up: the posts, the meta of featured images, and the status and meta of images in the text.
+// Yoast loads the featured images itself, but looks up the status and meta of each image in the text.
 $wpdb->sorted_ids = [1, 2, 3];
 $loaded = [];
 apply_filters('query', $yoast($sort . ' LIMIT 2 OFFSET 0'));
-assert_same(['posts' => [[1, 2], [20001, 20002]], 'meta' => [[1, 2], [10001, 10002, 20001, 20002]]], $loaded, 'Posts or images were left to a lookup of their own.');
+assert_same(['posts' => [[1, 2], [1, 2, 20001, 20002]], 'meta' => [[1, 2, 20001, 20002]]], $loaded, 'Posts or images were left to a lookup of their own.');
 
 // Past the last post there are no IDs for the list.
 assert_same($yoast_step(3), apply_filters('query', $yoast_step(3)), 'Yoast must run its own query.');

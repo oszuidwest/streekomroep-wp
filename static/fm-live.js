@@ -209,9 +209,7 @@
     }
 
     function resumeFeeds() {
-        if (!socket || socket.readyState >= WebSocket.CLOSING) {
-            connectMetadata();
-        }
+        connectMetadata();
 
         if (scheduleStale) {
             scheduleStale = false;

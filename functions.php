@@ -133,6 +133,23 @@ function zw_fm_shows_in_broadcast_order(array $shows): array
     return array_column($keyed, 2);
 }
 
+/**
+ * Loads the photos of all makers together. Otherwise ACF looks up each photo when a template reads the makers.
+ *
+ * @param iterable<\Streekomroep\Post> $shows FM shows.
+ */
+function zw_prime_maker_photos(iterable $shows): void
+{
+    $photos = [];
+    foreach ($shows as $show) {
+        for ($row = 0; $row < (int) $show->raw_meta('fm_show_makers'); $row++) {
+            $photos[] = (int) $show->raw_meta('fm_show_makers_' . $row . '_fm_show_maker_foto');
+        }
+    }
+
+    _prime_post_caches(array_filter($photos), false);
+}
+
 Timber::$dirname = ['templates'];
 
 require_once 'lib/content_images.php';
@@ -918,7 +935,7 @@ function zw_enqueue_theme_assets()
 
 add_action('wp_enqueue_scripts', 'zw_enqueue_theme_assets');
 
-/** Prints the dark mode script inline and before the stylesheet, so it never waits for a download. */
+/** Prints the dark mode script inline and before the stylesheet. Any later, and a visitor in dark mode first sees a light page. */
 function zw_print_dark_mode_script()
 {
     wp_print_inline_script_tag(file_get_contents(get_theme_file_path('static/dark-mode.js')));
