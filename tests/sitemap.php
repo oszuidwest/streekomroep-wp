@@ -80,11 +80,11 @@ foreach (array_fill_keys(range(0, 900, 100), 1) + [1000 => 2, 250 => 3, 2600 => 
 }
 assert_same($sort . ' LIMIT 1000 OFFSET 0', $wpdb->sorts[0], 'The sort must be the one of Yoast, with the filters of other plugins.');
 
-// Yoast loads the meta and the featured images itself, but looks up the status and meta of each image in the text.
+// Yoast loads the featured images itself, but looks up the status and meta of each image in the text.
 $wpdb->sorted_ids = [1, 2, 3];
 $loaded = [];
 apply_filters('query', $yoast($sort . ' LIMIT 2 OFFSET 0'));
-assert_same(['posts' => [[1, 2], [20001, 20002]], 'meta' => [[20001, 20002]]], $loaded, 'Posts or images were left to a lookup of their own.');
+assert_same(['posts' => [[1, 2], [1, 2, 20001, 20002]], 'meta' => [[1, 2, 20001, 20002]]], $loaded, 'Posts or images were left to a lookup of their own.');
 
 // Past the last post there are no IDs for the list.
 assert_same($yoast_step(3), apply_filters('query', $yoast_step(3)), 'Yoast must run its own query.');

@@ -43,10 +43,10 @@ function zw_batch_sitemap_query($sql)
         return $sql;
     }
 
-    // Yoast loads the meta and the featured images of these posts itself.
     _prime_post_caches($post_ids, false, false);
     preg_match_all('/wp-image-(\d+)/', implode(' ', array_column(array_map(get_post(...), $post_ids), 'post_content')), $images);
-    _prime_post_caches(wp_parse_id_list($images[1]), false);
+    // One query for the meta of the posts and of the images in their text. Yoast loads the featured images itself.
+    _prime_post_caches([...$post_ids, ...wp_parse_id_list($images[1])], false);
 
     // MariaDB ignores the order of a subquery without a LIMIT.
     $list = implode(',', $post_ids);
