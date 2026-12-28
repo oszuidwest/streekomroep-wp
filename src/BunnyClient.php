@@ -76,13 +76,13 @@ class BunnyClient
         }
 
         // Only finished videos are cached, so one that Bunny still encodes shows as soon as it is ready.
-        if ($video?->status !== Video::STATUS_FINISHED) {
+        if ($video?->status === Video::STATUS_FINISHED) {
+            $video = VideoCollection::prepareForStorage($video);
+            set_transient($key, [$video, time() + DAY_IN_SECONDS], MONTH_IN_SECONDS);
+        } elseif ($copy) {
             delete_transient($key);
-            return $video;
         }
 
-        $video = VideoCollection::prepareForStorage($video);
-        set_transient($key, [$video, time() + DAY_IN_SECONDS], MONTH_IN_SECONDS);
         return $video;
     }
 

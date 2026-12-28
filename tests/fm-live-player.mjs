@@ -703,6 +703,7 @@ test('one click or a lock screen stop cancels recovery even if already paused', 
         audio.ended = true;
         audio.pause();
         assert.equal(button.label(), 'Pauzeer');
+        assert.equal(mediaSession.playbackState, 'playing');
         assert.equal(button.querySelector('[data-play-icon="pause"]').hidden, false);
         if (action === 'click') {
             button.click();
@@ -717,6 +718,7 @@ test('one click or a lock screen stop cancels recovery even if already paused', 
         advance(60000);
         assert.equal(audio.playCalls, 1);
         assert.equal(button.label(), 'Luister live');
+        assert.equal(mediaSession.playbackState, 'paused');
         assert.equal(button.querySelector('[data-play-icon="play"]').hidden, false);
         button.click();
         assert.equal(audio.playCalls, 2);

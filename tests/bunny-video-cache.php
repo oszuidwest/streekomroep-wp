@@ -169,6 +169,8 @@ namespace {
 
         // The view count differs per answer, and it is not kept.
         'same details from two answers' => [0, [8 => 'same'], fn () => VideoRenderer::resolveVideo($url(8)) == VideoRenderer::resolveVideo($url(8), true), true, 2],
+        'panel, encoded again' => [0, [8 => 'encoding'], fn () => $panel(8), 'processing', 1],
+        'page while encoding again' => [0, [], fn () => $view(8), 'encoding', 1],
 
         'outage, copy due' => [DAY_IN_SECONDS + 1, [2 => 'timeout', 4 => 'timeout'], fn () => $view(2), 'changed', 1],
         'outage, still within the minute' => [MINUTE_IN_SECONDS - 1, [], fn () => $view(2), 'changed', 0],

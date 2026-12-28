@@ -41,13 +41,8 @@ function _prime_post_caches(array $ids, bool $terms = true, bool $meta = true): 
     assert_same(false, $terms, 'A sitemap has no use for terms.');
     $GLOBALS['loaded']['posts'][] = array_values($ids);
     if ($meta) {
-        update_postmeta_cache($ids);
+        $GLOBALS['loaded']['meta'][] = array_values($ids);
     }
-}
-
-function update_postmeta_cache(array $ids): void
-{
-    $GLOBALS['loaded']['meta'][] = array_values($ids);
 }
 
 function assert_same(mixed $expected, mixed $actual, string $message): void
