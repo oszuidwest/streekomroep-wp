@@ -31,11 +31,6 @@ class BroadcastSchedule
     {
         $this->days = [];
 
-        $scheduleStart = new DateTime('now', wp_timezone());
-        $scheduleStart->setTime(0, 0);
-        $scheduleEnd = clone $scheduleStart;
-        $scheduleEnd->add(new \DateInterval('P6D'));
-
         $tvWeeks = self::getTvWeeks();
 
         // Prime all referenced shows before Timber hydration.
@@ -61,27 +56,31 @@ class BroadcastSchedule
             }
         }
 
+        // All seven days exist, including days without configured broadcasts.
+        $shows = self::radioShows();
+        $today = Carbon::today(wp_timezone());
+        foreach (range(0, 6) as $offset) {
+            $date = $today->copy()->addDays($offset);
+            $day = $this->getBroadcastDay($date);
+            foreach ($shows as $show) {
+                foreach ($show->broadcastsOn($date) as $broadcast) {
+                    $day->addRadio($broadcast);
+                }
+            }
+        }
+
         foreach ($tvWeeks as $week) {
-            $start = DateTime::createFromFormat('Y-m-d', $week['start'], wp_timezone());
-            if ($start === false) {
+            $start = DateTime::createFromFormat('!Y-m-d', $week['start'], wp_timezone());
+            $end = DateTime::createFromFormat('!Y-m-d', $week['eind'], wp_timezone());
+            if (!$start || !$end) {
                 continue;
-            }
-            $start->setTime(0, 0);
-            if ($start < $scheduleStart) {
-                $start = $scheduleStart;
-            }
-            $end = DateTime::createFromFormat('Y-m-d', $week['eind'], wp_timezone());
-            if ($end === false) {
-                continue;
-            }
-            $end->setTime(0, 0);
-            if ($end > $scheduleEnd) {
-                $end = $scheduleEnd;
             }
 
-            $date = clone $start;
-            while ($date <= $end) {
-                $day = $this->getBroadcastDay($date);
+            foreach ($this->days as $day) {
+                if ($day->date < $start || $day->date > $end) {
+                    continue;
+                }
+
                 $dayname = $day->getName();
 
                 foreach ($week['shows'] as $entry) {
@@ -98,19 +97,6 @@ class BroadcastSchedule
                     }
 
                     $day->addTelevision(new TelevisionBroadcast($show, $name !== '' ? $name : $show->post_title, $entry['starttijden']));
-                }
-
-                $date->add(new \DateInterval('P1D'));
-            }
-        }
-
-        $shows = self::radioShows();
-        for ($date = new Carbon($scheduleStart); $date <= $scheduleEnd; $date->addDay()) {
-            // Ensure all seven days exist, including days without configured broadcasts.
-            $day = $this->getBroadcastDay($date);
-            foreach ($shows as $show) {
-                foreach ($show->broadcastsOn($date) as $broadcast) {
-                    $day->addRadio($broadcast);
                 }
             }
         }
@@ -135,8 +121,6 @@ class BroadcastSchedule
                 $day->addRadio($broadcast);
             }
         }
-
-        ksort($this->days);
     }
 
     /** Returns the published radio shows. WordPress answers the same query from its cache the second time. */

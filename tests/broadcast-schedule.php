@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Tests FM schedule slots for overlapping rules and a show that ends at midnight, and which recorded hours are offered.
+ * Tests the days of a TV week, FM schedule slots for overlapping rules and a show that ends at midnight, and which recorded hours are offered.
  *
  * Run with: composer test:broadcast-schedule
  */
@@ -42,7 +42,7 @@ namespace {
 
     function get_transient(string $key): array
     {
-        return [];
+        return $GLOBALS['weeks'];
     }
 
     function get_field(string $name, string $post_id): mixed
@@ -74,9 +74,15 @@ namespace {
     $daily = $rule(BroadcastDay::WEEKDAY_NAMES, '07:00', '09:00');
     $shows = [$show('Laat', $daily, $daily, $rule(BroadcastDay::WEEKDAY_NAMES, '22:00', '00:00'))];
 
+    // Week A started yesterday, week B runs past the seven days and overlaps A on one day, and week C has no start.
+    $week = fn (string $name, string $start, string $end): array => ['start' => $start, 'eind' => $end, 'shows' => array_map(fn ($day) => ['dag' => $day, 'show' => null, 'naam_override' => $name, 'starttijden' => ''], BroadcastDay::WEEKDAY_NAMES)];
+    $date = fn (int $days): string => Carbon::today(wp_timezone())->addDays($days)->toDateString();
+    $weeks = [$week('A', $date(-1), $date(2)), $week('B', $date(2), $date(9)), $week('C', '', $date(9))];
+
     $schedule = new BroadcastSchedule();
-    if (count($schedule->days) !== 7) {
-        $failures[] = 'the schedule has ' . count($schedule->days) . ' days';
+    $television = array_map(fn ($day) => implode(array_column($day->television, 'name')), $schedule->days);
+    if ($television !== array_combine(array_map($date, range(0, 6)), ['A', 'A', 'AB', 'B', 'B', 'B', 'B'])) {
+        $failures[] = 'TV weeks: got ' . json_encode($television);
     }
 
     $day = $schedule->getToday();
