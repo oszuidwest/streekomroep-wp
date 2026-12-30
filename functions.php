@@ -970,7 +970,7 @@ function zw_enqueue_fm_live_assets()
     if (get_field('radio_webplayer_hls_stream', 'option')) {
         // The light build covers audio-only live HLS with timed ID3; the full build adds
         // subtitles, alternate audio and DRM that the radio player never uses.
-        $hlsjsVersion = '1.7.3';
+        $hlsjsVersion = '1.7.5';
         wp_enqueue_script(
             'hls-js',
             'https://cdn.jsdelivr.net/npm/hls.js@' . $hlsjsVersion . '/dist/hls.light.min.js',
@@ -980,7 +980,7 @@ function zw_enqueue_fm_live_assets()
         );
         add_filter('wp_script_attributes', function ($attributes) {
             if (($attributes['id'] ?? '') === 'hls-js-js') {
-                $attributes['integrity'] = 'sha384-y8wQxRLtNclrHbMBLBLTEkgUrdFu6uWzZiobE1wBE09nt2wHIZlBPvPepdZU4+MM';
+                $attributes['integrity'] = 'sha384-/BeMujhYypqhHfF/9NoUd/mu4azOqthJxhAorPzxz/v+J/NBslwnsuXAKDjKNGMv';
                 $attributes['crossorigin'] = 'anonymous';
             }
             return $attributes;
