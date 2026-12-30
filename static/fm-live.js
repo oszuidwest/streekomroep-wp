@@ -553,7 +553,8 @@
         if (useHls && Hls?.isSupported()) {
             // Let hls.js own the element and its blob URL. A fresh instance starts live.
             streamElement.replaceChildren();
-            hls = new Hls();
+            // Listeners cannot rewind, so keep only the last 30 seconds of played audio.
+            hls = new Hls({backBufferLength: 30});
             hls.on(Hls.Events.ERROR, function (_event, data) {
                 if (data.fatal) {
                     onFailure();

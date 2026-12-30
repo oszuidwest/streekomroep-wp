@@ -187,7 +187,8 @@ function createHarness({deferFirstPlay = false, withHls = true, withHlsSource = 
             return true;
         }
 
-        constructor() {
+        constructor(config) {
+            this.config = config;
             this.listeners = new Map();
             this.destroyCalls = 0;
             this.stopLoadCalls = 0;
@@ -306,6 +307,7 @@ test('fatal HLS errors select Icecast and preserve WebSocket metadata', () => {
     });
     harness.button.click();
     const hls = harness.FakeHls.instances[0];
+    assert.equal(hls.config.backBufferLength, 30);
 
     hls.fail(false);
     assert.equal(harness.audio.playCalls, 1);
