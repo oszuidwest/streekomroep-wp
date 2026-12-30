@@ -36,7 +36,7 @@ jobs:
 
       - name: Deploy to remote server
         if: github.actor != 'dependabot[bot]'
-        uses: easingthemes/ssh-deploy@734a8611e9919d2b54afd6498990494553b59538 # v6.0.1
+        uses: easingthemes/ssh-deploy@35647dbb6c84e9f4c4ff546acffbfe40e5650576 # v6.0.3
         with:
           REMOTE_HOST: ${{ secrets.REMOTE_HOST }}
           REMOTE_USER: ${{ secrets.REMOTE_USER_DEV }}
