@@ -4,11 +4,12 @@
   "type": "module",
   "description": "WordPress theme for Streekomroep ZuidWest",
   "scripts": {
-    "build": "npm run build:tailwind && npm run build:fonts && npm run build:videojs && npm run build:editor",
+    "build": "npm run build:tailwind && npm run build:fonts && npm run build:videojs && npm run build:hls && npm run build:editor",
     "watch:tailwind": "tailwindcss -i assets/style.css -o dist/style.css --watch & tailwindcss -i assets/editor.css -o dist/editor.css --watch",
     "build:tailwind": "tailwindcss -i assets/style.css -o dist/style.css --minify && tailwindcss -i assets/editor.css -o dist/editor.css --minify",
     "build:fonts": "mkdir -p dist/files && cp node_modules/@fontsource/nunito/LICENSE node_modules/@fontsource/nunito/files/nunito-*-normal.woff2 dist/files/",
     "build:videojs": "esbuild assets/videojs/video.js assets/videojs/live-video.js assets/videojs/audio.js --bundle --splitting --format=esm --minify --outdir=dist/videojs --chunk-names=chunks/[name]-[hash] --log-level=warning",
+    "build:hls": "mkdir -p dist/hls && cp node_modules/hls.js/LICENSE node_modules/hls.js/dist/hls.light.min.js dist/hls/",
     "build:editor": "esbuild assets/blocks/editor.jsx assets/fragment-panel.jsx --bundle --minify --jsx-factory=wp.element.createElement --jsx-fragment=wp.element.Fragment --outbase=assets --outdir=dist --log-level=warning"
   },
   "license": "MPL-2.0",
@@ -18,6 +19,7 @@
     "@tailwindcss/typography": "^0.5.20",
     "@videojs/cdn": "10.10.0",
     "esbuild": "^0.28.2",
+    "hls.js": "^1.7.5",
     "tailwindcss": "^4.3.0",
     "tus-js-client": "^4.3.1"
   },

@@ -966,25 +966,18 @@ function zw_enqueue_fm_live_assets()
         return;
     }
 
+    $version = wp_get_theme()->get('Version');
     $dependencies = [];
     if (get_field('radio_webplayer_hls_stream', 'option')) {
         // The light build covers audio-only live HLS with timed ID3; the full build adds
         // subtitles, alternate audio and DRM that the radio player never uses.
-        $hlsjsVersion = '1.7.5';
         wp_enqueue_script(
             'hls-js',
-            'https://cdn.jsdelivr.net/npm/hls.js@' . $hlsjsVersion . '/dist/hls.light.min.js',
+            get_theme_file_uri('dist/hls/hls.light.min.js'),
             [],
-            $hlsjsVersion,
+            $version,
             ['strategy' => 'defer', 'in_footer' => true]
         );
-        add_filter('wp_script_attributes', function ($attributes) {
-            if (($attributes['id'] ?? '') === 'hls-js-js') {
-                $attributes['integrity'] = 'sha384-/BeMujhYypqhHfF/9NoUd/mu4azOqthJxhAorPzxz/v+J/NBslwnsuXAKDjKNGMv';
-                $attributes['crossorigin'] = 'anonymous';
-            }
-            return $attributes;
-        });
         $dependencies[] = 'hls-js';
     }
 
@@ -992,7 +985,7 @@ function zw_enqueue_fm_live_assets()
         'zw-fm-live',
         get_theme_file_uri('static/fm-live.js'),
         $dependencies,
-        wp_get_theme()->get('Version'),
+        $version,
         ['strategy' => 'defer', 'in_footer' => true]
     );
 }
