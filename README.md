@@ -39,7 +39,7 @@ npm install
 npm run build
 ```
 
-The last command compiles minified CSS from `assets/` into `dist/` and bundles each player in `assets/videojs/` with the pinned `@videojs/cdn` package into one module in `dist/videojs/`, so the players load from the theme instead of a CDN. It copies the Nunito font files from the `@fontsource/nunito` package to `dist/files/` for the same reason. It also bundles the editor scripts: the front page blocks from `assets/blocks/` into `dist/blocks/`, and the Bunny Media panel of the fragment editor into `dist/fragment-panel.js`.
+The last command compiles minified CSS from `assets/` into `dist/` and bundles each player in `assets/videojs/` with the pinned `@videojs/cdn` package into one module in `dist/videojs/`, so the players load from the theme instead of a CDN. It copies the Nunito font files from the `@fontsource/nunito` package to `dist/files/` and the light build of `hls.js` for the FM live page to `dist/hls/` for the same reason. It also bundles the editor scripts: the front page blocks from `assets/blocks/` into `dist/blocks/`, and the Bunny Media panel of the fragment editor into `dist/fragment-panel.js`.
 
 ### Quality checks
 
